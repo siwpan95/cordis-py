@@ -16,7 +16,6 @@
 from __future__ import annotations
 
 import importlib
-import os
 from pathlib import Path
 
 from . import graph, loader, manifest, modes
@@ -38,7 +37,7 @@ from .plugins.telemetry import TelemetryService
 from .plugins.trade import TradeService
 from .runtime import Context, Service
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 __all__ = [
     "__version__",
@@ -104,8 +103,6 @@ def create_engine(root: str | Path | None = None, *, entry: str | None = None,
                   quiet: bool = True) -> Context:
     """装配引擎（加载 dse.yml 声明的全部插件并 setup），不进入主循环。"""
     root = Path(root) if root else engine_root()
-    if entry:
-        os.environ["DSE_ENTRY"] = str(entry)
     ctx = Context(root=root, quiet=quiet)
     project = loader.load_yaml(root / "dse.yml")
     if not isinstance(project, list):
@@ -113,8 +110,15 @@ def create_engine(root: str | Path | None = None, *, entry: str | None = None,
     for item in project:
         if not isinstance(item, dict) or not item.get("id"):
             raise ValueError(f"dse.yml 插件条目缺少 id: {item!r}")
+        config = item.get("config")
+        if entry and item["id"] == "engine":
+            # 0.7.0：--entry 直接注入 engine config，不再写 os.environ。
+            # 旧实现把 DSE_ENTRY 写进进程环境且从不清理，同一进程里先按章起步
+            # 做 fuzz、再跑 e2e 回放时，后者的入口会被上一次带偏（实战踩坑）。
+            # 外部显式设置的 DSE_ENTRY 仍按 engine.py 的既有优先级生效。
+            config = {**(config or {}), "entry": str(entry)}
         cls = _resolve_plugin(item.get("name") or item["id"])
-        ctx.plugin(cls, item.get("config"))
+        ctx.plugin(cls, config)
     ctx.start()
     return ctx
 

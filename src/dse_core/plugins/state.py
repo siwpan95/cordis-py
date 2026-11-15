@@ -43,6 +43,16 @@ class StateService(Service):
     def __init__(self, ctx, config):
         super().__init__(ctx, config)
         self.data = copy.deepcopy(self.config.get("initial") or {})
+        # 0.7.0：声明式数值护栏（state.bounds）与失败分支（state.fatal）。
+        # bounds 值可为 {min, max}；max 允许写另一字段的点路径（如 maxHp）。
+        # 简写 bounds: {trust: 100} 等价于 {trust: {max: 100}}。
+        raw_bounds = self.config.get("bounds") or {}
+        self.bounds = {
+            str(k): (v if isinstance(v, dict) else {"max": v})
+            for k, v in (raw_bounds.items() if isinstance(raw_bounds, dict) else [])
+        }
+        fatal = self.config.get("fatal") or []
+        self.fatal = [r for r in fatal if isinstance(r, dict)] if isinstance(fatal, list) else []
 
     # ------------------------------------------------------------ 读写
 
@@ -73,6 +83,59 @@ class StateService(Service):
         obj[keys[-1]] = value
         return True
 
+    # ------------------------------------------------------------ 数值护栏（0.7.0）
+
+    def _clamp_value(self, path: str, value):
+        """把单个数值钳进 [min, max]；非数值 / 无声明原样返回。
+
+        max 支持引用另一字段的点路径（``max: maxHp``）—— 让「当前 HP 不得超过
+        最大 HP」这类上限随装备/升级自动跟随，而不是写死常量。
+        """
+        spec = self.bounds.get(path)
+        if not isinstance(spec, dict) or not _is_number(value):
+            return value
+        low, high = spec.get("min"), spec.get("max")
+        if isinstance(high, str):
+            ref = self.get(high)
+            high = ref if _is_number(ref) else None
+        if _is_number(low):
+            value = max(value, low)
+        if _is_number(high):
+            value = min(value, high)
+        return value
+
+    def clamp_all(self) -> list[dict]:
+        """对所有声明了 bounds 的路径钳制一次，返回变更记录并广播事件。
+
+        由 apply() / restore() / reset() 自动调用：内容作者只需在 dse.yml 声明
+        ``state.bounds``，不必在每个 onEnter / do 里手写 min/max。
+        事件 ``state/clamped(path, from, to)`` 供宿主做「资源见底」提示。
+        """
+        changes: list[dict] = []
+        for path in self.bounds:
+            current = self.get(path)
+            if not _is_number(current):
+                continue
+            clamped = self._clamp_value(path, current)
+            if clamped != current:
+                self.set(path, clamped)
+                self.ctx.emit("state/clamped", path, current, clamped)
+                changes.append({"path": path, "from": current, "to": clamped})
+        return changes
+
+    def fatal_target(self) -> str | None:
+        """按声明顺序返回第一个满足的失败分支目标；无配置或未命中返回 None。
+
+        ``state.fatal`` 形如 ``[{when: 'hp <= 0', goto: end-dead}, ...]``。
+        条件走 safety.py 的 AST 白名单（与场景 if 同源），异常兜底 False。
+        引擎在 onEnter 结算后检查，命中即正规流转；目标场景自身不重复触发。
+        """
+        for rule in self.fatal:
+            when, target = rule.get("when"), rule.get("goto")
+            if when and target and self.check(when):
+                return str(target)
+        return None
+
     # ------------------------------------------------------------ 效果与条件
 
     def apply(self, effects) -> list[dict]:
@@ -102,6 +165,16 @@ class StateService(Service):
             if not self.set(path, to):
                 continue  # 被原型污染防护拒绝
             changes.append({"path": path, "from": current, "to": to})
+        # 0.7.0：统一钳制。把被钳的路径在原变更记录里的 to 改成钳制后值，
+        # 避免日志 / choice-made 事件里出现「先记 -38 再记 0」的假中间态。
+        clamped = self.clamp_all()
+        if clamped:
+            touched = {c["path"] for c in changes}
+            by_path = {c["path"]: c["to"] for c in clamped}
+            for change in changes:
+                if change["path"] in by_path:
+                    change["to"] = by_path[change["path"]]
+            changes.extend(c for c in clamped if c["path"] not in touched)
         return changes
 
     def check(self, expr, extra: dict | None = None) -> bool:
@@ -138,6 +211,7 @@ class StateService(Service):
         old = self.data
         self.data = copy.deepcopy(self.config.get("initial") or {})
         if not keep:
+            self.clamp_all()
             return
         kept: list[tuple[str, object]] = []
 
@@ -152,11 +226,13 @@ class StateService(Service):
         collect(old)
         for path, value in kept:
             self.set(path, copy.deepcopy(value))
+        self.clamp_all()
 
     def snapshot(self) -> dict:
         """深层快照（存档用）。"""
         return copy.deepcopy(self.data)
 
     def restore(self, data: dict) -> None:
-        """从快照恢复（读档用）。"""
+        """从快照恢复（读档用）。旧档越界值也会被护栏拉回声明区间。"""
         self.data = copy.deepcopy(data)
+        self.clamp_all()

@@ -4,7 +4,7 @@
 ctx.on 扩展，无需改引擎代码）：
 
 - emit:      scene/leave, scene/enter, scene/rendered, choice/made,
-             engine/start, engine/end, engine/stop
+             engine/start, engine/end, engine/stop, state/fatal
 - bail:      scene/mode（mode 委托：能力插件返回 True 接管界面；
              返回 {redirect: 场景ID} 请求立即正规流转；返回 None/False 回退渲染）
 - dispatch:  engine/command（插件逆序拦截输入命令，放行后回落默认命令）
@@ -86,6 +86,33 @@ class EngineService(Service):
         self.exit_code = exit_code
         self.ctx.dispose()
 
+    # -------------------------------------------------- 失败分支 / 场景进入
+
+    def _maybe_fatal_redirect(self) -> bool:
+        """判定 ``state.fatal`` 并按需正规改道，返回是否发生改道。
+
+        命中目标等于当前场景时跳过 —— 死亡场景自身不重复触发，避免死循环。
+        改道不压回滚快照、不清调用栈之外的历史，语义等同「本来就去该场景」。
+        """
+        fatal = self.ctx.state.fatal_target()
+        if not fatal or fatal == self.current:
+            return False
+        self.ctx.info("engine", f"state.fatal 命中，改道 {self.current} -> {fatal}")
+        self.ctx.emit("state/fatal", self.current, fatal)
+        self.current = fatal
+        self._pending_exit = None
+        return True
+
+    def _enter_current_scene(self) -> dict:
+        """进入当前场景：发 leave / 记访问数 / 结算 onEnter，返回场景字典。"""
+        self.ctx.emit("scene/leave", self.current)
+        # P8：内建访问计数（先于 onEnter，条件可写 visits.<id> > 0；随 state 入档）
+        self.ctx.state.apply({f"visits.{self.current}": 1})
+        scene = self.ctx.scenes.get(self.current) or {}
+        for change in self.ctx.state.apply(scene.get("onEnter")):
+            self.ctx.info("engine", f"effect {change['path']}: {change['from']} -> {change['to']}")
+        return scene
+
     # ------------------------------------------------------------ 主循环
 
     def run(self) -> None:
@@ -108,14 +135,21 @@ class EngineService(Service):
                     for change in self.ctx.state.apply(old_scene.get("onExit")):
                         self.ctx.info("engine", f"effect {change['path']}: {change['from']} -> {change['to']}")
 
-            scene = self.ctx.scenes.get(self.current)
+            # 0c. 失败分支（0.7.0）：onExit / 上一轮 choice.do 结算后先判一次，
+            #     避免带着死亡状态进入新场景。命中即正规改道（不压回滚快照、
+            #     不重复兑现 onExit，语义与「本来就要去那个场景」一致）。
+            self._maybe_fatal_redirect()
 
-            # 1. 进入场景：离开旧场景 / visits 计数 / onEnter / 文本变体
-            self.ctx.emit("scene/leave", self.current)
-            # P8：内建访问计数（先于 onEnter，条件可写 visits.<id> > 0；随 state 入档）
-            self.ctx.state.apply({f"visits.{self.current}": 1})
-            for change in self.ctx.state.apply(scene.get("onEnter")):
-                self.ctx.info("engine", f"effect {change['path']}: {change['from']} -> {change['to']}")
+            # 1. 进入场景：离开旧场景 / visits 计数 / onEnter / 文本变体。
+            #     onEnter 也会改数值（如雪原每步扣体温），故结算后再判一次 fatal；
+            #     命中则改道并重进，最多 8 跳防内容配置互相指向导致死循环。
+            scene = self._enter_current_scene()
+            hops = 0
+            while self._maybe_fatal_redirect():
+                hops += 1
+                if hops >= 8:
+                    raise RuntimeError("state.fatal 连续改道超过 8 次，检查 fatal 规则是否互相指向")
+                scene = self._enter_current_scene()
             # P9 文本变体：进入时定一次（重绘不重抽，避免闪烁）；None = 用主文本
             self._variant_text = self._resolve_variant(scene)
 

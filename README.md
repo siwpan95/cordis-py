@@ -19,9 +19,46 @@
 （连字符 vs 下划线；CLI 命令是 `dse`。⚠ 别和 Gitee 上的 Node 版仓库 `siwpan/dse-core` 弄混 ——
 **PyPI 上的 `dse-core` 就是本仓**，见 `pyproject.toml` 的 `name`。）
 
-> **版本已对齐（2026-10-20）**：PyPI 最新 = `pyproject.toml` = `dse_core.__version__` = **0.5.0**。
-> 此前存在漂移 —— 0.5.0 上传时只改了工作树版本号、未随提交入库，仓库一度停在 0.4.0；
-> 已按分发包比对结果补发版提交对齐（详见 [PLAN.md §7.4](PLAN.md)）。
+> **版本已对齐（2026-11-15）**：PyPI 最新 = `pyproject.toml` = `dse_core.__version__` = **0.7.0**。
+> 历史漂移与补发版过程见 [PLAN.md §7.4](PLAN.md)；0.7.0 起版本号随提交入库，
+> 发版前用 `importlib.metadata.version("dse-core")` 与 PyPI JSON API 双向核对。
+
+## 0.7.0 · P12：实战反哺的五项通用能力
+
+> 来源：`skyrim-lifeline`（109 场景 / 8 结局）作为实战样本时暴露的五个坑。
+> 全部为**可选配置**，未声明时行为与 0.6.0 完全一致。
+
+| 能力 | 声明位置 | 解决什么 |
+|---|---|---|
+| 数值护栏 `bounds` | `state.config.bounds` | 通关路径出现 `hp=-38 / soul=-22 / trust=129`；按 `[min,max]` 自动钳制，`max` 可引用另一字段路径 |
+| 失败分支 `fatal` | `state.config.fatal` | 资源耗尽却仍能走到真结局；`when` 命中即正规改道到死亡场景，目标场景自身不重触发 |
+| 战斗随机源统一 | 无配置，自动 | `combat` 原用全局 `random.random()`，固定 `engine.seed` 仍不可复现；改走 `engine.rng` |
+| 入口隔离 | 无配置，自动 | `create_engine(entry=)` 原写 `DSE_ENTRY` 且不清理，fuzz 起步会污染后续 e2e 回放 |
+| 阅读版出口 | 无配置，自动 | `export-html` 遇到 12 个 `battle/trade/dialogue/diary` 场景直接「到此为止」；改为按 `onWin/onLose/onFlee/onEnd/onExit` 生成只读出口 |
+
+```yaml
+# dse.yml 节选 —— 数值全部收敛在装配点，不必在每个 onEnter / do 里手写 min/max
+- id: state
+  config:
+    initial: { hp: 20, maxHp: 20, warmth: 78, trust: 40, soul: 10 }
+    bounds:
+      hp:     { min: 0, max: maxHp }   # 上限跟随 maxHp
+      warmth: { min: 0, max: 100 }
+      trust:  { min: 0, max: 100 }
+      soul:   { min: 0, max: 10 }
+    fatal:
+      - { when: 'warmth <= 0', goto: end-frozen }
+      - { when: 'hp <= 0',     goto: end-dead }
+      - { when: 'soul <= 0',   goto: end-refused }
+```
+
+`apply()` / `restore()` / `reset()` 之后都会自动钳制，变更记录里的 `to` 是钳制后的值；
+钳制时广播 `state/clamped(path, from, to)`，失败改道广播 `state/fatal(from_scene, to_scene)`。
+单文件 HTML 播放器内嵌同一套 `bounds` / `fatal` 口径与「阅读版」出口，
+但**阅读版不结算插件逻辑**，完整可玩入口仍是 `dse play`。
+
+> `fatal.goto` 目标建议在场景图里已有静态入边（例如结局闸门的一条选项），
+> 否则 `dse check` 会把它判成不可达 —— 失败边是运行时边，静态图看不到。
 
 ## 30 秒上手
 

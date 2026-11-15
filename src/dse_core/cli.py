@@ -490,12 +490,17 @@ def _cmd_export_html(args) -> int:
     data = load_dict(args.root)
     scenes, entry = data["dict"], data["entry"]
 
-    # 取 state 初始值（dse.yml 里 state 插件的 config.initial）
+    # 取 state 插件配置：初始值 + 0.7.0 的数值护栏 / 失败分支
     manifest = load_yaml(Path(data["root"]) / "dse.yml")
     initial: dict = {}
+    bounds: dict = {}
+    fatal: list = []
     for item in (manifest if isinstance(manifest, list) else []):
         if isinstance(item, dict) and item.get("id") == "state":
-            initial = (item.get("config") or {}).get("initial") or {}
+            cfg = item.get("config") or {}
+            initial = cfg.get("initial") or {}
+            bounds = cfg.get("bounds") or {}
+            fatal = cfg.get("fatal") or []
 
     warnings = find_unsupported(scenes)
     for w in warnings:
@@ -503,7 +508,10 @@ def _cmd_export_html(args) -> int:
 
     out_path = Path(args.output or f"{Path(data['root']).name}.html")
     title = args.title or Path(data["root"]).name
-    out_path.write_text(render_html(scenes, entry, initial, title=title), encoding="utf-8")
+    out_path.write_text(
+        render_html(scenes, entry, initial, title=title, bounds=bounds, fatal=fatal),
+        encoding="utf-8",
+    )
     print(f"已导出单文件播放器: {out_path}（{len(scenes)} 场景，警告 {len(warnings)} 条）")
     return 0
 
@@ -640,8 +648,8 @@ def _run_traverse(args):
     from .sdk import create_engine
     from .traverse import traverse
 
-    # create_engine(entry=...) 会写 DSE_ENTRY 到进程环境且不清理；遍历是只读操作，
-    # 结束后必须还原，否则同一进程内后续命令会被这次 --entry 带偏。
+    # 0.7.0 起 create_engine(entry=...) 直接注入 engine config，不再写 DSE_ENTRY。
+    # 这里仍做一次环境还原，是防御性的：外部显式设置的 DSE_ENTRY 不该被遍历带偏。
     prev_entry = os.environ.get("DSE_ENTRY")
     ctx = create_engine(args.root, entry=args.entry)
     try:

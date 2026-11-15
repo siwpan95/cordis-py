@@ -7,7 +7,10 @@
 **能力边界（响亮告知，不静默降级）**：
 
 - 非 normal 模式场景（battle / trade / diary / dialogue）由 Python 插件接管，
-  浏览器端无插件运行时 —— 导出时逐条警告；运行端遇到时显示提示并视为结局。
+  浏览器端无插件运行时 —— 导出时逐条警告。0.7.0 起不再「到此为止」：
+  按内容包声明的 ``onWin/onLose/onFlee/onEnd/onExit`` 生成「阅读版只读出口」，
+  明确标注**不结算插件逻辑**，让读者能继续往下看而非卡死在半途。
+  完整可玩入口仍是 Python 侧 ``dse play``。
 - 条件表达式在浏览器端经「Python → JS 语法翻译 + Function 求值」执行：
   支持比较 / and-or-not / 算术 / 点路径与下标；不支持 ``//`` 整除与函数调用
   （引擎侧本来就不允许调用）。导出播放器**信任内容包表达式**（与 Twine 相同
@@ -33,15 +36,72 @@ def py_expr_to_js(expr: str) -> str:
     return s
 
 
+#: 非 normal 模式 → (声明字段, 阅读版按钮文案)。只认内容包自己声明的流转目标，
+#: 不猜测插件内部结算结果；没有声明就不给按钮，避免制造「假可玩」。
+_MODE_EXIT_FIELDS: dict[str, tuple[tuple[str, str], ...]] = {
+    "battle": (("onWin", "战斗·胜"), ("onLose", "战斗·败"), ("onFlee", "战斗·撤")),
+    "trade": (("onEnd", "交易结束"),),
+    "dialogue": (("onEnd", "谈话结束"),),
+    "diary": (("onExit", "合上日记"),),
+}
+
+
+def mode_reading_exits(scenes: dict) -> dict[str, list[dict]]:
+    """抽取非 normal 场景的「阅读版只读出口」：{场景ID: [{label, to}, ...]}。
+
+    目标必须来自内容包声明（battle.onWin 等或场景自身 choice.goto），
+    且是普通场景 ID（排除 @ 特殊目标）；同目标去重，保持声明顺序。
+    """
+    result: dict[str, list[dict]] = {}
+    for scene_id, scene in scenes.items():
+        if not isinstance(scene, dict):
+            continue
+        mode = scene.get("mode") or "normal"
+        if mode == "normal":
+            continue
+        exits: list[dict] = []
+        cfg = scene.get(mode) or {}
+        if isinstance(cfg, dict):
+            for key, label in _MODE_EXIT_FIELDS.get(mode, ()):
+                target = cfg.get(key)
+                if isinstance(target, str) and target and not target.startswith("@"):
+                    exits.append({"label": label, "to": target})
+        for choice in scene.get("choices") or []:
+            if not isinstance(choice, dict):
+                continue
+            target = choice.get("goto")
+            if isinstance(target, str) and target and not target.startswith("@"):
+                exits.append({"label": str(choice.get("text") or "继续"), "to": target})
+        seen: set[str] = set()
+        unique: list[dict] = []
+        for item in exits:
+            if item["to"] in seen:
+                continue
+            seen.add(item["to"])
+            unique.append(item)
+        if unique:
+            result[scene_id] = unique
+    return result
+
+
 def find_unsupported(scenes: dict) -> list[str]:
     """导出前静态扫描：返回 (mode 场景 / 不可译表达式) 警告列表。"""
     warnings: list[str] = []
+    reading = mode_reading_exits(scenes)
     for scene_id, scene in scenes.items():
         if not isinstance(scene, dict):
             continue
         mode = scene.get("mode") or "normal"
         if mode != "normal":
-            warnings.append(f"#{scene_id}: mode={mode} 场景浏览器端无插件接管，将显示提示并视为结局")
+            if scene_id in reading:
+                warnings.append(
+                    f"#{scene_id}: mode={mode} 浏览器端不结算插件逻辑，"
+                    f"导出为「阅读版」只读出口（{len(reading[scene_id])} 条），不是可玩版"
+                )
+            else:
+                warnings.append(
+                    f"#{scene_id}: mode={mode} 浏览器端无插件接管，且无声明出口，将停留在此场景"
+                )
         exprs = [c.get("if") for c in scene.get("choices") or [] if isinstance(c, dict)]
         exprs += [seg.get("if") for seg in scene.get("extraText") or [] if isinstance(seg, dict)]
         for expr in exprs:
@@ -117,6 +177,27 @@ function applyEffects(effects) {
     setPath(path, isNum(value) && isNum(cur) ? cur + value : value);
   }
 }
+// 0.7.0：与 Python 侧 state.bounds 同口径的数值护栏（max 可引用另一字段路径）
+function clampState() {
+  for (const [path, spec] of Object.entries(GAME.bounds || {})) {
+    const cur = getPath(path);
+    if (typeof cur !== "number") continue;
+    const lo = typeof spec.min === "number" ? spec.min : null;
+    let hi = typeof spec.max === "number" ? spec.max
+             : (typeof spec.max === "string" ? getPath(spec.max) : null);
+    let v = cur;
+    if (lo !== null) v = Math.max(v, lo);
+    if (hi !== null && typeof hi === "number") v = Math.min(v, hi);
+    if (v !== cur) setPath(path, v);
+  }
+}
+// 0.7.0：与 Python 侧 state.fatal 同口径的失败分支（条件表达式同源）
+function fatalTarget() {
+  for (const rule of (GAME.fatal || [])) {
+    if (rule.when && rule.goto && checkExpr(rule.when)) return rule.goto;
+  }
+  return null;
+}
 function interpolate(text) {
   return String(text == null ? "" : text).replace(/\\{([\\w.$]+)\\}/g, (m, p) => {
     const v = getPath(p);
@@ -146,12 +227,16 @@ function render() {
     pendingExit = null;
     if (old) applyEffects(old.onExit);
   }
+  clampState();                          // 0.7.0：结算后统一钳制
+  const fatal = fatalTarget();           // 0.7.0：失败分支，进入下一场景之前改道
+  if (fatal && fatal !== current) { current = fatal; pendingExit = null; }
   const scene = GAME.scenes[current];
   if (!scene) { document.getElementById("text").textContent = "（场景缺失: " + current + "）"; return; }
   // P8：visits 内建计数（先于 onEnter，与引擎口径一致）
   state.visits = state.visits || {};
   state.visits[current] = (typeof state.visits[current] === "number" ? state.visits[current] : 0) + 1;
   applyEffects(scene.onEnter);
+  clampState();                          // 0.7.0：onEnter 效果也要过护栏
 
   const mode = scene.mode || "normal";
   // P9 文本变体：cycle 按 visits 轮转，shuffle 随机（进入即渲染一体，无重绘闪烁问题）
@@ -174,8 +259,17 @@ function render() {
   document.getElementById("ending").textContent = "";
 
   if (mode !== "normal") {
+    const exits = (GAME.readingExits || {})[current] || [];
     document.getElementById("ending").textContent =
-      "（此场景使用 " + mode + " 模式，单文件导出版不支持插件接管 —— 到此为止）";
+      "（阅读版：此场景使用 " + mode + " 模式，浏览器端不结算插件逻辑；"
+      + "下列出口只用于继续阅读，不代表战斗/交易/谈判的真实结果）";
+    exits.forEach((e) => {
+      const btn = document.createElement("button");
+      btn.className = "choice";
+      btn.textContent = "「阅读版」" + e.label + " →";
+      btn.onclick = () => { pendingExit = current; current = e.to; render(); };
+      box.appendChild(btn);
+    });
     addRestart(box);
     addRollback(box);
     return;
@@ -198,6 +292,7 @@ function render() {
     btn.textContent = interpolate(choice.text);
     btn.onclick = () => {
       applyEffects(choice.do);
+      clampState();                    // 0.7.0：do 效果也要过护栏
       if (choice.once) {
         const key = typeof choice.once === "string" ? choice.once : current + "#" + origIndex;
         state.onceSeen = state.onceSeen || [];
@@ -271,8 +366,30 @@ render();
 """
 
 
-def render_html(scenes: dict, entry: str, initial: dict, title: str = "字典场景引擎") -> str:
-    """生成单文件 HTML 播放器文本。"""
-    data = {"scenes": scenes, "entry": entry, "initial": initial or {}}
+def render_html(scenes: dict, entry: str, initial: dict, title: str = "字典场景引擎",
+                *, bounds: dict | None = None, fatal: list | None = None) -> str:
+    """生成单文件 HTML 播放器文本。
+
+    0.7.0：``bounds`` / ``fatal`` 来自 dse.yml 的 state 插件配置，内嵌进播放器，
+    让阅读版与 Python 侧共用同一套数值护栏与失败分支口径。不可译的 fatal 条件
+    保守置为 false（宁可不触发，也不在阅读版里制造虚假死亡）。
+    """
+    fatal_js: list[dict] = []
+    for rule in fatal or []:
+        if not (isinstance(rule, dict) and rule.get("when") and rule.get("goto")):
+            continue
+        try:
+            when = py_expr_to_js(str(rule["when"]))
+        except ValueError:
+            when = "false"
+        fatal_js.append({"when": when, "goto": str(rule["goto"])})
+    data = {
+        "scenes": scenes,
+        "entry": entry,
+        "initial": initial or {},
+        "bounds": bounds or {},
+        "fatal": fatal_js,
+        "readingExits": mode_reading_exits(scenes),
+    }
     payload = json.dumps(data, ensure_ascii=False)
     return _TEMPLATE.replace("__TITLE__", str(title)).replace("__DATA__", payload)

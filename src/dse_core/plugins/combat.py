@@ -125,11 +125,22 @@ class CombatService(Service):
             "crit": crit if crit is not None else 0.05,
         }
 
+    def _rng(self):
+        """0.7.0：战斗随机统一走 ``engine.rng``（dse.yml 的 seed 可复现）。
+
+        旧实现直接用全局 ``random.random()`` —— 即使内容包固定了 engine.seed，
+        战斗结果仍受进程内其它 random 调用影响，脚本化 e2e / CI 回归会漂移。
+        未装配 engine 服务时（单元测试直接实例化 CombatService）退回全局 random。
+        """
+        engine = getattr(self.ctx, "engine", None)
+        return getattr(engine, "rng", None) or random
+
     def roll_damage(self, attacker: dict, defender: dict) -> dict:
         """伤害结算：返回 {dmg, crit}。"""
         f = self.formula
-        variance = 1 + (random.random() * 2 - 1) * f["variance"]
-        crit = random.random() < (attacker.get("crit") or 0)
+        rng = self._rng()
+        variance = 1 + (rng.random() * 2 - 1) * f["variance"]
+        crit = rng.random() < (attacker.get("crit") or 0)
         raw = (attacker.get("atk") or 1) * variance - (defender.get("def") or 0) * f["defenseFactor"]
         base = max(1, _round_half_up(raw))
         dmg = max(1, _round_half_up(base * (f["critMult"] if crit else 1)))
@@ -164,7 +175,7 @@ class CombatService(Service):
 
         # 1. 玩家行动
         if action == "flee":
-            if random.random() < self.formula["fleeChance"]:
+            if self._rng().random() < self.formula["fleeChance"]:
                 self.ctx.io.print("  你成功脱身，逃之夭夭。")
                 self.active = None
                 if battle.get("onFlee"):
