@@ -275,6 +275,25 @@ class MyPlugin(Service):
 - 内容包是数据；表达式求值禁调用与下划线属性访问。
 - `dse.yml` 与内容包路径均限制在工程目录内（路径白名单）。
 
+## SKILL.md 渐进披露（借鉴 OpenFilm）
+
+`dse_core/skilldocs.py` 提供读取「入口 + 子技能」说明书的纯函数原语：
+
+```python
+from dse_core.skilldocs import load_skill_dir, subskill_links, read_subskill
+
+doc = load_skill_dir("skills/dse")      # 校验 frontmatter.name 与目录名一致
+for link in subskill_links(doc):
+    print(link, read_subskill(doc, link)[:80])
+```
+
+- 入口 `SKILL.md` 只带 `name` / `description` 并负责选路；子技能按需读，不一次塞满上下文；
+- `read_subskill` 允许 `../shared.md` 这类同级共享手册，但拒绝逃出 `skills/` 根；
+- 只做文本读取与路径校验，不执行内容、不启动引擎。
+
+`tests/test_skilldocs.py`（5 项）钉住 frontmatter 校验、目录名一致、链接解析与越界拒绝。
+约定借鉴自 OpenFilm 的 `SKILL.md` 分层，未复制其代码。
+
 ## License
 
 MIT · Copyright (c) 2026 全哥 (siwpan)
