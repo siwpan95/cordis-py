@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://gitee.com/siwpan/dse-core/schema/scene.schema.json",
+  "$id": "https://gitee.com/siwpan/cordis-py/schema/scene.schema.json",
   "title": "DSE Scene Dictionary",
   "description": "字典场景引擎的场景字典 Schema。一个内容包导出 { [sceneId]: Scene }；本文件描述其中的 Scene / Choice / Effects，供编辑器补全、CI 校验与文档生成消费（运行时校验由 plugins/scenes.js 的 validate() 负责，两者口径保持一致）。",
   "definitions": {

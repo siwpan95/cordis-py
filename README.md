@@ -8,8 +8,10 @@
 > 投资组合统一分级索引（多机可查）：[组合分级决策索引 · allin 事实源](https://gitee.com/siwpan/allin/blob/master/docs/事实源/组合分级决策索引.md)。
 
 > Dictionary Scene Engine —— 场景即字典，能力即插件。
-> 本仓库是引擎的 **Python 原生实现**（cordis-py），Node/Cordis 版见姊妹仓库
-> [dse-core](https://gitee.com/siwpan/dse-core)。立项计划书见 [PLAN.md](PLAN.md)。
+> 本仓库是引擎的 **Python 原生实现**（cordis-py）。Node/Cordis 版原为 Gitee 姊妹仓库
+> `siwpan/dse-core`，**2026-12-01 已并入 `novel-generator` 作只读历史归档
+> （`dse-js-legacy/`，见 [novel-generator](https://gitee.com/siwpan/novel-generator)）后删除远端与本地**。
+> 立项计划书见 [PLAN.md](PLAN.md)。
 
 [![PyPI](https://img.shields.io/pypi/v/dse-core)](https://pypi.org/project/dse-core/)
 [![Python](https://img.shields.io/pypi/pyversions/dse-core)](https://pypi.org/project/dse-core/)
