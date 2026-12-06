@@ -108,12 +108,19 @@ JSON Schema 最小实用子集，零依赖：
   缺省默认值、型错报错、枚举越界报错。
 - P2 目标：15 个内置插件全部补齐 config_schema，让 `dse doctor` 能在 `ctx.start()` 前静态发现拼写错误。
 
-## 7. 有意差异（对齐 Cordis 上游时不变）〔待冻结〕
+## 7. 上游锁定 rc13 与有意差异〔待冻结〕
 
-- 上游 `rc.14`（2026-11-25）把官方服务迁入 `std:` 命名空间并把关联名分隔符 `.` 改成 `:`；
-  本仓 `inject` 用点路径状态名、无 `ctx.std.fs` 对应物，照搬会破坏 15 插件与全部内容包，**收益为负**。
-  对齐矩阵中记为「有意差异」，不是欠账。
-- 上游 API 明确标注 *not yet stable*；本仓冻结**语义契约**而非逐 rc 追版本（ROADMAP P4 口径）。
+> **上游口径已锁定**：Cordis **4.0.0-rc.13**（全哥 2026-12-07 拍板）。
+> 对齐矩阵按 rc13 逐条给「已对齐 / 不适用 / 有意差异 + 理由」结论；
+> 完整差距与三套 Python 运行时形态映射见 [P1-GAP.md](P1-GAP.md) §2。
+
+- rc13 的注册入口是 `ctx.use()`（`ctx.plugin()` 标 deprecated）、组件有
+  Function / Constructor / Object 三形态、`Config` 用 StandardSchemaV1、
+  事件第五模式叫 `waterfall`、effect 支持异步且 `dispose()` 返回 `Promise<void>`。
+  本仓保留 `plugin()` 方法式 + `Service` 子类子集 + `pipeline` 命名 + 同步语义，
+  逐条记为「有意差异」并附映射说明，**不追** API 逐字一致。
+- rc14 把官方服务迁入 `std:` 命名空间、关联名分隔符由 `.` 改为 `:`；
+  **不在锁定范围**，本仓不采纳（有需要时另立版本决策，不在 P1 内）。
 - 上游 `tools.register()` / `llm.registerAdapter()` 纳入 effect 自动清理的契约，
   对应到本仓即 P6 AI provider 注册必须走 `self.effect`（P6 落地时回扣本条）。
 

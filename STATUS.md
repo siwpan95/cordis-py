@@ -1,7 +1,8 @@
 # dse-core 现状（STATUS）
 
 > **口径约定**：本文件是当前开发状态的单一事实源。[PLAN.md](PLAN.md) 为历史立项/发布实录（归档不改），
-> [ROADMAP.md](ROADMAP.md) 为 P0–P8 三主线路线，[CONTRACT.md](CONTRACT.md) 为内核契约草案。
+> [ROADMAP.md](ROADMAP.md) 为 P0–P8 三主线路线，[CONTRACT.md](CONTRACT.md) 为内核契约草案，
+> [P1-GAP.md](P1-GAP.md) 为 P1 现状/方案差距与回写对象清单。
 > 文中「跨机通用」项来自仓库内容本身；「本机时点」项仅在标注 `@SIWPAN` 时成立，
 > 换机 / 换运行时版本 / 重装机后须现场复测。命令示例中的 `<PYTHON>` 指任意满足 `requires-python` 的解释器。
 
@@ -9,7 +10,7 @@
 
 | 项 | 值 | 性质 |
 |---|---|---|
-| PyPI 发行名 / 导入名 / CLI | `dse-core` / `dse_core` / `dse` | 跨机通用 |
+| PyPI 发行名 / 导入名 / CLI | `dse-core` / `dse_core` / `dse`（**已发布 0.7.0**；`cordis-py` 是仓名不是包名） | 跨机通用 |
 | 当前版本 | 0.7.0（PyPI latest = `pyproject.toml` = `sdk.__version__` 三处对齐） | 跨机通用（时点：2026-12-07） |
 | v0.7.0 annotated tag | 指向 `49af9ce`（0.7.0 功能定型提交，不含后续文档提交） | 跨机通用（git 对象） |
 | 分支 | `p1-core-engine`（与 origin 同步） | 跨机通用（git 状态） |
@@ -57,7 +58,7 @@ bash scripts/ci.sh          # 本地完整流水线（含 build + twine check + 
 ## 4. CI 状态
 
 - `.workflow/MasterPipeline.yml` / `BranchPipeline.yml` 已入仓，按 Gitee Go 官方 `pythonbuild@1` 样例编写。
-- **待全哥在 Gitee 仓库页面点「流水线 → 开通 Gitee Go」** 才会真正触发；本地等价入口 `bash scripts/ci.sh` 无需平台即可跑。
+- **Gitee Go 已开启**（全哥 2026-12-07 告知）；首次流水线运行结果待核验，本地等价入口 `bash scripts/ci.sh` 无需平台即可跑。
 - 版本三方核对脚本 `scripts/check_version.py`：比对 `pyproject.toml`、`sdk.__version__` 与最新 annotated tag，任一不一致退出码 1。
 - 门禁本身离线可跑；首次安装依赖需 pip 能访问索引（OpenAI key / 任何密钥均不进入 CI）。
 
@@ -70,11 +71,14 @@ bash scripts/ci.sh          # 本地完整流水线（含 build + twine check + 
 
 ## 6. 下一步与待拍板
 
-ROADMAP 的四项「待拍板」不阻塞 P0，建议结论（待全哥确认后作为 P1 输入）：
+> **现阶段真实需求**（全哥 2026-12-07 纠正）：不是先抽内核包，而是**回写与接口/插件对齐**。
+> 差距、三套运行时形态对照、ai-dacao 回写清单与重排建议见 [P1-GAP.md](P1-GAP.md)。
 
-1. **内核抽离形态**：独立 PyPI 包 `cordis-py`（仓名即包名，2026-12-07 实测 PyPI 查询为 Not Found，名字可用）；保留 `dse_core.runtime` 兼容 shim 至少一大版本。
-2. **对齐上游口径**：冻结语义契约 + 对齐矩阵，不逐 rc 追版本。上游 rc.13（plugin→component / `ctx.use()`）与 rc.14（`std:` 命名空间、`.`→`:` 分隔符）在约一个月内连续 breaking，印证保守口径；`std:` 记为「有意差异」。
+1. **内核包名**（待拍板；此前"cordis-py 名字可用"的论证作废）：`dse-core` 已占用且是本仓发行名，独立内核包另起何名需确认。
+2. **上游口径已锁定**：Cordis **rc13**（`cordis@4.0.0-rc.13`），不追 rc14 的 `std:` 命名空间；对齐矩阵按 rc13 逐条给结论。
 3. **AI 确定性口径**：AI 只产文本、不产 `goto`；流转仍由 YAML 静态边 + `engine.rng` 决定，`coverage` 保持有效。
-4. **provider 首版范围**：OpenAI 兼容 HTTP + 离线 stub（CI 断网可跑）；key 只读环境变量。
+4. **provider 首版范围已定**：OpenAI 兼容 HTTP + 离线 stub，零厂商 SDK——依据 peasy-ai 已有的
+   `POST /v1/chat/completions`（SSE）端点与 `agent ai` 的 stdlib `urllib` 消费先例；
+   质量判定走 ai-dacao 的 `peasy.quality.v1` 判别式模型，不交给 LLM 自评。
 
-下一阶段：**P1 内核解耦 + 生命周期健壮化**（`CONTRACT.md` 冻结 → 抽包 → shim → 内核独立测试 ≥30）。
+P1 重排：**P1-a 契约冻结 + rc13 对齐矩阵 → P1-b 回写 ai-dacao 检查链 → P1-c 内核抽包 + shim + 内核单测 → P1-d provider 层**。

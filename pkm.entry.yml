@@ -24,5 +24,9 @@ assets:
     kind: record
     freshness: never
     expires: never
+  - path: P1-GAP.md
+    kind: record
+    freshness: never
+    expires: never
 knowledge:
   toolkit: none
