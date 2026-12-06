@@ -217,7 +217,10 @@ child.start()                            # 未隔离服务沿父链解析；事�
 ## 架构
 
 ```
-dse_core/
+dse_engine/        # DSEngine 内核（P1 抽独立包；零 dse 依赖，rc13 语义）
+├── runtime.py     # Service / Context / Fiber / 事件五模式 / effect / isolate
+
+dse_core/          # 内容应用层（场景即字典）
 ├── modes.py       # 模式注册表（scene.mode 唯一真源）
 ├── graph.py       # 场景图静态分析（可达性/悬空/结局/最短路径，纯函数）
 ├── traverse.py    # 场景图动态遍历（真跑引擎：DFS + 状态隔离 + 结局覆盖门）
@@ -225,7 +228,7 @@ dse_core/
 ├── loader.py      # 工程加载（dse.yml + YAML 内容包合并）
 ├── schema.py      # JSON Schema 校验（schema/scene.schema.json）
 ├── safety.py      # 条件表达式 AST 白名单求值
-├── runtime.py     # 插件运行时（Service/Context/依赖拓扑/事件）—— Cordis 的 Python 原生替代
+├── runtime.py     # 兼容 shim：重导出 dse_engine（旧 import 不破，保留 ≥1 大版本）
 ├── sdk.py         # 编程式门面（create_engine / play / inspect_project）
 ├── cli.py         # 命令行 dse（15 子命令）：play / scenes / info / check / packs /
                    # saves / doctor / new / graph / test / export-html / analyze /

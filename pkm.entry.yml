@@ -28,5 +28,9 @@ assets:
     kind: record
     freshness: never
     expires: never
+  - path: CORDIS-RC13-MATRIX.md
+    kind: record
+    freshness: never
+    expires: never
 knowledge:
   toolkit: none

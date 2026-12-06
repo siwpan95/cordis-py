@@ -26,10 +26,18 @@ class Service:
     config_schema: dict = {}            # {"required": [...], "properties": {k: {...}}}
 
     def __init__(self, ctx: Context, config: dict | None) -> None: ...
-    def setup(self) -> None: ...        # 依赖就绪后调用一次
-    def dispose(self) -> None: ...      # 逆序清理；disposer 栈由 Context 统一回滚
+    def setup(self) -> None: ...        # 依赖就绪后调用一次（同步）
+    def async_setup(self) -> "Awaitable[None]": ...  # 可选；astart() 时在 setup 后 await
+    def dispose(self) -> None: ...      # 同步清理；disposer 栈由 Context 统一回滚
+    def adispose(self) -> "Awaitable[None]": ...     # 可选；adispose() 时 await（异步清理）
 
-    def effect(self, fn) -> object: ... # 立即执行 fn；其返回的 callable 入 disposer 栈（逆序回滚）
+    def effect(self, fn, label: str = "anonymous") -> object:
+        """立即执行 fn；fn 返回：
+        - callable → 同步 disposer，入栈逆序回滚；
+        - awaitable → 异步 disposer，adispose() 时 await（同步 dispose 最佳努力排空）。
+        返回值照旧透传给调用方；label 用于 get_effects() 诊断。
+        """
+    def get_effects(self) -> list[dict]: ...  # [{"label", "children"}] 诊断视图
     def on(self, event: str, handler) -> callable: ...  # ctx.on(..., owner=self)，随 dispose 自动摘除
 ```
 
@@ -38,21 +46,26 @@ class Service:
 ```python
 class Context:
     def __init__(self, root: str | Path, quiet: bool = True) -> None: ...
-    def plugin(self, cls: type[Service], config: dict | None = None) -> Context: ...  # 声明阶段
+    def use(self, cls: type[Service], config: dict | None = None) -> Context: ...   # rc13 首选入口（P1 引入）
+    def plugin(self, cls: type[Service], config: dict | None = None) -> Context: ...  # 兼容别名（deprecated）
     def start(self) -> Context: ...     # 拓扑排序 → 依次 setup；循环/未知依赖响亮报错
-    def dispose(self) -> None: ...      # 插件逆序 dispose → 子域递归卸载 → 无 owner 监听器回收 → 根域总线归零
+    async def astart(self) -> Context: ...   # start() 后按序 await 各插件 async_setup（P1 引入）
+    def dispose(self) -> None: ...      # 同步 dispose；异步 disposer 最佳努力排空（无事件循环时 asyncio.run）
+    async def adispose(self) -> None: ...    # 可等待完整清理：异步 disposer / adispose 全部 await（P1 引入）
     def inspect(self) -> list[dict]: ...  # fiber 快照；根域递归聚合子域，条目带 realm 深度
+    def fiber(self, name: str) -> "Fiber": ...        # fiber 控制面视图（P1 引入）
+    def dispose_fiber(self, name: str) -> None: ...   # 单实例提前终止（P1 引入）
 
     def isolate(self, *service_names: str) -> Context: ...  # 隔离子域；共享事件总线，隔离名单内服务不向上穿透
     def on(self, event: str, handler, owner: Service | None = None) -> callable: ...
+    def once(self, event: str, handler, owner: Service | None = None) -> callable: ...  # P1 引入
     def emit(self, event: str, *args) -> None: ...      # 观察，无返回值
     def parallel(self, event: str, *args) -> list: ...  # 容错扇出，单个失败 warn 后继续
     def serial(self, event: str, *args) -> list: ...    # 串行链，遇错中断上抛
     def bail(self, event: str, *args): ...             # 逆注册序，首个非 None/False 返回即停
-    def pipeline(self, event: str, value, *args): ...   # 顺序变换（waterfall），返回值链
+    def pipeline(self, event: str, value, *args): ...   # 顺序变换（返回值链）
+    def waterfall(self, event: str, value, *args): ...  # pipeline 的 rc13 别名（P1 引入）
     def dispatch_command(self, line: str, choices: list): ...  # 逆注册序拦截，None = 放行
-
-    # 便捷服务访问：ctx.state / ctx.io / ctx.engine → _resolve_service(name)，未知抛 AttributeError
 ```
 
 内部实现细节（`_resolve_service` / `_has_service` / `_bus` / `_children` / `_own_listeners` /
@@ -67,8 +80,10 @@ class Context:
 | `serial` | 注册序 | 遇错立即上抛 | `list` | 中间件链 |
 | `bail` | **逆注册序** | 异常上抛 | 首个非 `None`/`False` | `scene/mode` 能力插件接管 |
 | `pipeline` | 注册序 | 异常上抛 | 变换后的 value | `text/render` 文本装饰 |
+| `waterfall` | 注册序 | 异常上抛 | 变换后的 value | `pipeline` 的 rc13 别名（P1 引入） |
 
 `dispatch_command` 与 `bail` 同为逆注册序，但 `None` 表示放行（不接管）。
+`parallel` / `serial` 保持**同步**返回（与 rc13 的 Promise 语义不同，见 CORDIS-RC13-MATRIX #13）。
 
 ## 3. fiber 状态机〔已实现〕
 
@@ -78,14 +93,33 @@ PENDING → LOADING → ACTIVE
 ACTIVE → UNLOADING → DISPOSED（dispose 时，逆序）
 ```
 
-- 同名插件在同一 Context 内唯一；重复 `plugin()` 后者覆盖声明（P1 待显式冻结）。
-- `inspect()` 是**诊断快照**，不是控制面；不得据此修改 fiber 状态。
+- 同名插件在同一 Context 内唯一；重复声明时后者覆盖（P1 起在 `start()` 前显式校验并报错，不再静默覆盖）。
+- `inspect()` 是**诊断快照**，不是控制面；控制走 `ctx.fiber(name)`。
+
+### Fiber 控制面（P1 引入，对齐 rc13）
+
+```python
+fiber = ctx.fiber("state")      # 视图，不复制状态；未注册抛 AttributeError
+fiber.state                     # PENDING / LOADING / ACTIVE / FAILED / UNLOADING / DISPOSED
+fiber.config                    # 当前生效配置（副本）
+await fiber.await_()            # 等到 ACTIVE / FAILED / DISPOSED（rc13 的 await()；await 是关键字故加下划线）
+await fiber.update(config)      # 校验 → 卸载旧实例 → 以新配置重建 → ACTIVE（不级联依赖者）
+await fiber.restart()           # 同配置卸载 + 重建
+await fiber.dispose()           # 只终止该实例 + 其 disposer/监听器；依赖者保持 ACTIVE 并告警
+ctx.dispose_fiber("state")      # 同步版；异步 disposer 最佳努力排空
+```
+
+约束：`update` / `restart` / 单实例 `dispose` **不级联**依赖它的服务或子域（依赖者继续持旧引用，
+由 `inspect()` 暴露）；级联卸载留 P5 多会话阶段。该限制写进 SDK 文档，不静默。
 
 ## 4. effect / dispose 契约〔已实现〕
 
 - 任何插件自行创建、运行时不自行回收的资源（监听器、定时器、外部连接、provider 适配器），
-  一律包进 `self.effect(fn)`：fn 返回的 callable 被登记为 disposer。
-- dispose 时 disposer **逆序**回滚；单个失败 warn 后继续，不阻断其余清理。
+  一律包进 `self.effect(fn)`：fn 返回的 callable（或 **awaitable**，P1 起）被登记为 disposer。
+- **异步 effect**：fn 返回 awaitable 时登记为异步 disposer；`adispose()` 会按逆序 **await** 它们。
+  同步 `dispose()` 对异步 disposer 做最佳努力：无运行中事件循环时用 `asyncio.run` 排空；
+  已在事件循环内则 warn 并跳过（由调用方改用 `await ctx.adispose()`）——不静默假装清理完成。
+- dispose 时 disposer **逆序**回滚；单个失败（含异步）warn 后继续，不阻断其余清理。
 - 经 `self.on()` 注册的监听器随插件 dispose 自动摘除；经 `ctx.on()` 无 owner 注册的监听器
   随**所属 Context** dispose 按域回收（子域 dispose 不动共享总线）。
 - 隔离子域随父域 dispose **递归卸载**（逆注册序），退场后从父域登记表移除。
@@ -117,8 +151,10 @@ JSON Schema 最小实用子集，零依赖：
 - rc13 的注册入口是 `ctx.use()`（`ctx.plugin()` 标 deprecated）、组件有
   Function / Constructor / Object 三形态、`Config` 用 StandardSchemaV1、
   事件第五模式叫 `waterfall`、effect 支持异步且 `dispose()` 返回 `Promise<void>`。
-  本仓保留 `plugin()` 方法式 + `Service` 子类子集 + `pipeline` 命名 + 同步语义，
-  逐条记为「有意差异」并附映射说明，**不追** API 逐字一致。
+  **P1 采纳**：`use()` 别名、`waterfall` 别名、`once()`、异步 effect、`adispose()`、
+  `fiber.await_/update/restart`、单实例 dispose。
+  **保留差异**：`Service` 子类子集、`config_schema` 子集、同步事件总线（`parallel/serial` 返回 list）。
+  逐条见 [CORDIS-RC13-MATRIX.md](CORDIS-RC13-MATRIX.md)，**不追** API 逐字一致。
 - rc14 把官方服务迁入 `std:` 命名空间、关联名分隔符由 `.` 改为 `:`；
   **不在锁定范围**，本仓不采纳（有需要时另立版本决策，不在 P1 内）。
 - 上游 `tools.register()` / `llm.registerAdapter()` 纳入 effect 自动清理的契约，

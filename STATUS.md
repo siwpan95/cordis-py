@@ -21,7 +21,8 @@
 
 | 项 | 值 |
 |---|---|
-| pytest | **244 passed**（226 历史基线 + 18 条 P0 加固回归） |
+| pytest | **281 passed**（226 历史基线 + 18 条 P0 加固 + 37 条内核独立测试） |
+| 内核包（P1） | `src/dse_engine/`（DSEngine，零 dse 依赖）；`dse_core.runtime` 为兼容 shim |
 | selfcheck | 6/6 `[ok]`（无头：AST 白名单 / 状态契约 / 图分析 / manifest / 脚本 e2e） |
 | `dse check` | 7 场景 / 3 结局（可达 3），退出码 0 |
 | `dse traverse` | 访问 7 场景 / 9 边 / 3 结局 / 39 条完整路径，1 条预期截断（start 自环） |
@@ -69,16 +70,19 @@ bash scripts/ci.sh          # 本地完整流水线（含 build + twine check + 
 - AI 尚未接入运行时；ROADMAP 的 A 线四层均为后续阶段。
 - 0.x 内保持 `from dse_core import ...` 与 15 个 CLI 命令语义不回退；破坏性变更只放 1.0 并附迁移脚本。
 
-## 6. 下一步与待拍板
+## 6. 下一步与已定口径
 
-> **现阶段真实需求**（全哥 2026-12-07 纠正）：不是先抽内核包，而是**回写与接口/插件对齐**。
-> 差距、三套运行时形态对照、ai-dacao 回写清单与重排建议见 [P1-GAP.md](P1-GAP.md)。
+> **范围**（全哥 2026-12-07）：只做 **cordis-py 仓本身**；ai-dacao / peasy-ai 仅作能力参照。
+> 差距、三套运行时形态对照、P1 重排见 [P1-GAP.md](P1-GAP.md)，rc13 逐条结论见 [CORDIS-RC13-MATRIX.md](CORDIS-RC13-MATRIX.md)。
 
-1. **内核包名**（待拍板；此前"cordis-py 名字可用"的论证作废）：`dse-core` 已占用且是本仓发行名，独立内核包另起何名需确认。
-2. **上游口径已锁定**：Cordis **rc13**（`cordis@4.0.0-rc.13`），不追 rc14 的 `std:` 命名空间；对齐矩阵按 rc13 逐条给结论。
-3. **AI 确定性口径**：AI 只产文本、不产 `goto`；流转仍由 YAML 静态边 + `engine.rng` 决定，`coverage` 保持有效。
-4. **provider 首版范围已定**：OpenAI 兼容 HTTP + 离线 stub，零厂商 SDK——依据 peasy-ai 已有的
-   `POST /v1/chat/completions`（SSE）端点与 `agent ai` 的 stdlib `urllib` 消费先例；
-   质量判定走 ai-dacao 的 `peasy.quality.v1` 判别式模型，不交给 LLM 自评。
+**已裁决**
+1. 内核包名 = **DSEngine**（发行名 `dse-engine`、导入名 `dse_engine`；2026-12-07 PyPI 404 可用）。
+2. 上游锁定 **rc13**；**P1 就引入**异步语义（`async_setup/adispose`、异步 disposer、`fiber.await_/update/restart`）。
+3. **回写 = AI 回写内容**（当前只读，无写回通道）；P1-c 落最小链路：`PackSpec → .draft.yml → 六门禁 → 合并`。
+4. **provider 首版** = OpenAI 兼容 HTTP + 离线 stub，零厂商 SDK；不外包质量判定给 LLM。
 
-P1 重排：**P1-a 契约冻结 + rc13 对齐矩阵 → P1-b 回写 ai-dacao 检查链 → P1-c 内核抽包 + shim + 内核单测 → P1-d provider 层**。
+**P1 进展**
+- ✅ P1-a 契约冻结：CONTRACT 增补 `use/waterfall/once`、异步生命周期、Fiber 控制面；rc13 矩阵入仓。
+- ✅ P1-b 内核抽包：`dse_engine` + shim + 37 条内核独立测试 + 100 次启停压测。
+- ⏭ P1-c AI 回写最小链路（PackSpec / `dse ai generate` / provider stub）。
+- ⏭ P1-d 收尾与版本决策（是否把 `dse-engine` 独立发 PyPI）。
