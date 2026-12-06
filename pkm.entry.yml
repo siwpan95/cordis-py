@@ -1,7 +1,7 @@
 # 知识资产声明 —— cordis-py 仓（S4 收尾：最小声明，README 即唯一资产）
 schema: pkm/entry/v0
 repo: cordis-py
-role: [![PyPI](https://img.shields.io/pypi/v/dse-core)](https://py
+role: Cordis 的 Python 侧核心适配（dse-core）：事件驱动插件内核
 owner: SIWPAN
 assets:
   - path: README.md
