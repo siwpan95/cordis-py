@@ -1,0 +1,21 @@
+# Gitee Go 分支流水线：当前活跃分支 p1-core-engine 推送时触发同一套质量门。
+# 本仓当前没有 master，日常验证靠这条；master 建立后由 MasterPipeline.yml 接管。
+name: dse-core-branch-ci
+displayName: 'dse-core 质量门（分支）'
+triggers:
+  push:
+    - matchType: PRECISE
+      branch: p1-core-engine
+      commitMessage: ''
+stages:
+  - stage:
+      name: quality-gates
+      displayName: '质量门'
+      failFast: true
+      steps:
+        - step: pythonbuild@1
+          name: dse-ci
+          displayName: 'pytest + check + traverse + coverage + build + 版本核对'
+          inputs:
+            pythonVersion: '3.10'
+            goals: 'bash scripts/ci.sh'

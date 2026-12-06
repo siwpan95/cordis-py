@@ -1,7 +1,8 @@
-"""命令行 dse：play / scenes / info / check / packs / saves / doctor / new。
+"""命令行 dse —— 15 个子命令：play / scenes / info / check / packs / saves /
+doctor / new / graph / test / export-html / analyze / i18n-extract / traverse / coverage。
 
 移植自 dse-core(Node) cli.js。约定：stdout 只放结果，诊断走 stderr；
-check 发现问题退出码 1。
+check / traverse / coverage 发现问题退出码 1。
 """
 
 from __future__ import annotations
@@ -201,7 +202,11 @@ def _cmd_play(args) -> int:
         os.environ["DSE_INPUT"] = args.input
     if args.banner:
         _print_banner()
-    return play(root=args.root, entry=args.entry)
+    try:
+        return play(root=args.root, entry=args.entry)
+    finally:
+        # 与 _cmd_test 同口径：不残留进程环境（同进程连跑多局会串脚本）
+        os.environ.pop("DSE_INPUT", None)
 
 
 def _cmd_scenes(args) -> int:
@@ -286,6 +291,12 @@ def _cmd_saves(args) -> int:
     manifest = load_yaml(root / "dse.yml")
     save_cfg = read_plugin_config(manifest, "save")
     save_dir = (root / (save_cfg.get("dir") or "./saves")).resolve()
+    # 与 loader 白名单同口径：存档目录不允许越出工程目录（盘点 B1 第二处）
+    from .loader import _allow_external
+
+    if not save_dir.is_relative_to(root.resolve()) and not _allow_external():
+        print(f"存档目录越出工程目录: {save_dir}", file=sys.stderr)
+        return 1
     if not save_dir.is_dir():
         print(f"（存档目录不存在: {save_dir}）")
         return 0
@@ -736,6 +747,10 @@ def main(argv: list[str] | None = None) -> int:
         description="字典场景引擎 CLI —— 场景即字典，能力即插件",
     )
     parser.add_argument("--version", action="version", version=f"dse-core {__version__}")
+    parser.add_argument(
+        "--allow-external-packs", action="store_true",
+        help="放行内容包/存档目录越出工程目录（显式逃生口，缺省拒绝；亦可设 DSE_ALLOW_EXTERNAL_PACKS=1）",
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_play = sub.add_parser("play", help="开始游戏")
@@ -822,6 +837,8 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     args.root = _resolve_root(args.root)
+    if args.allow_external_packs:
+        os.environ["DSE_ALLOW_EXTERNAL_PACKS"] = "1"
     try:
         return args.func(args)
     except (FileNotFoundError, ValueError, KeyError) as exc:

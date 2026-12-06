@@ -1,10 +1,26 @@
-# 知识资产声明 —— cordis-py 仓（S4 收尾：最小声明，README 即唯一资产）
+# 知识资产声明 —— cordis-py 仓（P0 文档对齐后：README / 现状 / 历史 / 路线 / 契约）
 schema: pkm/entry/v0
 repo: cordis-py
 role: Cordis 的 Python 侧核心适配（dse-core）：事件驱动插件内核
 owner: SIWPAN
 assets:
   - path: README.md
+    kind: record
+    freshness: never
+    expires: never
+  - path: STATUS.md
+    kind: record
+    freshness: never
+    expires: never
+  - path: PLAN.md
+    kind: record
+    freshness: never
+    expires: never
+  - path: ROADMAP.md
+    kind: record
+    freshness: never
+    expires: never
+  - path: CONTRACT.md
     kind: record
     freshness: never
     expires: never

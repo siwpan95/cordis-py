@@ -22,8 +22,8 @@
 **PyPI 上的 `dse-core` 就是本仓**，见 `pyproject.toml` 的 `name`。）
 
 > **版本已对齐（2026-11-15）**：PyPI 最新 = `pyproject.toml` = `dse_core.__version__` = **0.7.0**。
-> 历史漂移与补发版过程见 [PLAN.md §7.4](PLAN.md)；0.7.0 起版本号随提交入库，
-> 发版前用 `importlib.metadata.version("dse-core")` 与 PyPI JSON API 双向核对。
+> 历史漂移与补发版过程见 [PLAN.md §7.4](PLAN.md)；发版前用 `importlib.metadata.version("dse-core")` 与 PyPI JSON API 双向核对。
+> 当前开发状态 / 质量门 / 已知边界见 [STATUS.md](STATUS.md)；后续三主线路线见 [ROADMAP.md](ROADMAP.md)。
 
 ## 0.7.0 · P12：实战反哺的五项通用能力
 
@@ -67,7 +67,7 @@
 ```bash
 pip install dse-core      # 从 PyPI 安装（开发安装见文末）
 dse play                  # 玩自带示例内容包（战斗线最小可玩版）
-dse play --input "1,1,a,a,a"   # 脚本模式：无交互跑完整条线路（CI 友好）
+dse play --input "2"      # 脚本模式：回屋线走到结局 inn-wait 后自动退出（CI 友好）
 dse scenes                # 列出场景
 dse packs                 # 列出内容包（manifest / 依赖声明）
 dse check                 # 静态校验内容（Schema / 悬空跳转），有问题退出码 1
@@ -76,10 +76,12 @@ dse coverage              # 结局覆盖门：每个结局须有 traverse(T) 或
 dse doctor                # 体检 + 内容模式 vs 已装插件交叉核对
 dse saves                 # 离线列出存档位
 dse new my-pack --template hub   # 脚手架生成 YAML 内容包并挂进 dse.yml
-dse graph --format mermaid       # P7：导出场景图（Mermaid / DOT，Twine 图谱的 CLI 对应物）
-dse test --script "1,1,a" --expect-scene end-rich --expect "gold >= 10"   # P7：脚本化回归（CI 友好）
-dse export-html -o game.html     # P7：导出单文件 HTML 播放器（normal 模式工程，双击即玩）
+dse graph --format mermaid       # 导出场景图（Mermaid / DOT，Twine 图谱的 CLI 对应物）
+dse test --script "1,1,a,a,a,a,2" --expect-scene end-hero   # 战斗线脚本回归（7 步，实测到真结局）
+dse export-html -o game.html     # 导出单文件 HTML 播放器（双击即玩）
 ```
+
+以上命令全部针对**包内自带 starter 示例**实跑核对过；换用自己的工程时把示例剧本替换为内容包里的真实选项序列。
 
 自带示例工程随包发布（`src/dse_core/example/`）：在含 `dse.yml` 的目录里
 运行 `dse play` 玩你自己的工程，否则玩包内示例。
@@ -225,7 +227,9 @@ dse_core/
 ├── safety.py      # 条件表达式 AST 白名单求值
 ├── runtime.py     # 插件运行时（Service/Context/依赖拓扑/事件）—— Cordis 的 Python 原生替代
 ├── sdk.py         # 编程式门面（create_engine / play / inspect_project）
-├── cli.py         # 命令行 dse：play / scenes / info / check / traverse / coverage / packs / saves / doctor / new
+├── cli.py         # 命令行 dse（15 子命令）：play / scenes / info / check / packs /
+                   # saves / doctor / new / graph / test / export-html / analyze /
+                   # i18n-extract / traverse / coverage
 └── plugins/       # 内核层 scenes/state/console_io/engine
                    # 能力层 combat/trade/diary/dialogue（各接管一种 scene.mode）
                    # 系统层 save/save-migrate/achievements/i18n
@@ -268,14 +272,21 @@ class MyPlugin(Service):
 
 ## 与 Node 版的关系
 
-- Node 版持续维护；本仓库是**移植版**，内容格式不互通（YAML ↔ ESM）。
-- 移植路线图：**P1 可发布最小引擎 ✅ → P2 系统层与完整 CLI ✅ → P3 能力层 ✅ → P4 表现/开发层 ✅（sound/hot-reload；Node→YAML 迁移工具随 dict-scene-engine 重构交付）**。详见 [PLAN.md](PLAN.md)。
+- Node 版已于 2026-12-01 并入 `novel-generator` 作只读历史归档（`dse-js-legacy/`），
+  远端与本地均已删除（见文首）；本仓是 dse-core 目前**唯一活跃实现**。
+  内容格式不互通（YAML ↔ ESM），历史移植路线图作为沿革留在 PLAN.md。
 - **已知边界**：内容用了某模式但没装对应插件时，引擎**响亮报错**（而非 Node 版的静默回退）——`dse doctor` 可静态交叉核对。
 
 ## 安全模型
 
-- 内容包是数据；表达式求值禁调用与下划线属性访问。
-- `dse.yml` 与内容包路径均限制在工程目录内（路径白名单）。
+- 内容包是数据；表达式求值禁调用与下划线属性访问。P0 起追加资源上限：节点数 ≤ 300、
+  嵌套深度 ≤ 18、整数字面量位长 ≤ 63、幂运算指数 ≤ 256 且结果位长 ≤ 4096
+  （挡 `9**9**9` 自伤）；属性访问仅限状态命名空间对象（挡 `'x'.upper` 恒真）。
+- 内容包、存档目录路径均限制在工程目录内（**loader 统一入口** + 运行时装配链双保险）；
+  确需外部共享包 / 外部存档目录时用 `dse --allow-external-packs <命令>` 或
+  `DSE_ALLOW_EXTERNAL_PACKS=1` 显式放行（见 STATUS.md）。
+- `traverse` 对 `mode` 场景只验证**静态出边结构**，不结算战斗/经营/对话插件逻辑；
+  `coverage` 对这类场景的覆盖口径是结构可达，不等价于玩法链路端到端验证（P4 对齐项，明文边界）。
 
 ## SKILL.md 渐进披露（借鉴 OpenFilm）
 

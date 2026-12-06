@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://gitee.com/siwpan/cordis-py/schema/scene.schema.json",
   "title": "DSE Scene Dictionary",
-  "description": "字典场景引擎的场景字典 Schema。一个内容包导出 { [sceneId]: Scene }；本文件描述其中的 Scene / Choice / Effects，供编辑器补全、CI 校验与文档生成消费（运行时校验由 plugins/scenes.js 的 validate() 负责，两者口径保持一致）。",
+  "description": "字典场景引擎的场景字典 Schema。一个内容包导出 { [sceneId]: Scene }；本文件描述其中的 Scene / Choice / Effects，供编辑器补全、CI 校验与文档生成消费（运行时校验由 plugins/scenes.py 的 SceneService.validate() 负责，两者口径保持一致）。",
   "definitions": {
     "Effects": {
       "type": "object",
@@ -68,7 +68,7 @@
       "required": ["enemy"],
       "additionalProperties": false,
       "properties": {
-        "enemy": { "type": "string", "description": "敌人 ID，必须在 cordis.yml combat.enemies 中定义" },
+        "enemy": { "type": "string", "description": "敌人 ID，必须在 dse.yml 的 combat.enemies 中定义" },
         "onWin": { "type": "string" },
         "onLose": { "type": "string" },
         "onFlee": { "type": "string" }

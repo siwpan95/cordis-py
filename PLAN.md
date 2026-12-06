@@ -1,6 +1,12 @@
-# cordis-py 立项计划书
+# cordis-py 立项计划书（历史归档）
 
-> 状态：**P1-P11 全部完成**（0.1.0 / 0.2.0 / 0.3.0 / 0.4.0 / 0.5.0 / **0.6.0** 均已上 PyPI；207 测试全绿）
+> **口径约定**：本文件是 P1–P12 的**历史立项与发布实录**，除头部状态与已知重复段外不再追改；
+> 当前开发状态（版本 / 测试基线 / 质量门 / P0 修复）见 [STATUS.md](STATUS.md)，
+> 后续三主线分阶段路线见 [ROADMAP.md](ROADMAP.md)。
+> 文中 §1 关于 Node 版「持续维护」的表述是立项当时的记录；**现状**：Node 版已于 2026-12-01
+> 并入 `novel-generator` 作只读归档并删除远端与本地，本仓是唯一活跃实现。
+
+> 状态：**P1–P12 全部完成**（0.1.0 → 0.7.0 均已上 PyPI；0.7.0 基线 226 测试全绿；P0 加固后 244 全绿）
 > 一句话：把 dse-core（字典场景引擎，Node/Cordis 4.0）移植为 **Python 原生引擎**，发布到 PyPI。
 
 ---
@@ -139,9 +145,7 @@
   新 venv `pip install dse-core==0.3.0` 版本正确、`dse doctor` 正常）。
 - 至此 **Node 版 47 个源文件对应的引擎能力全部移植完毕**，无剩余缺口。
 
-- token 来源：全哥指路 `G:\凭据管理器\私人令牌.txt`（siwpan 账号 9 月已建，TestPyPI + PyPI 双 token 现成；**无需注册**）。
-- 流程：`twine check` 双 PASSED → TestPyPI 上传 → 全新 venv 从 TestPyPI 装（注意：TestPyPI 缺新版依赖，须 `--extra-index-url https://pypi.org/simple`）→ 中立目录试玩通过 → PyPI 上传 → 匿名核对（JSON 元数据五项正确、项目页 200）→ 全新 venv `pip install dse-core` 试玩通过（exit 0）。
-- 小插曲：发布后 simple 索引有约 1 分钟传播延迟，`pip install` 一度 404，重试即成功——**发布后别急着判死刑**。
+> 本节原有一整段与 §7.1 重复的发布流程（token 来源 / 仪式 / 索引延迟），已于 P0 文档对齐时删除，历史事实无遗漏。
 
 ## 7.3 发布实录（0.4.0，2026-10-19）—— P5-P7 增强版
 

@@ -103,7 +103,9 @@ class Context:
         # P10 isolate：父上下文 + 本隔离域独立的服务名集合（None = 根域）
         self._parent: "Context | None" = None
         self._isolated: frozenset[str] = frozenset()
-        self._children: list[Context] = []  # 隔离子域登记（inspect 聚合用）
+        self._children: list[Context] = []  # 隔离子域登记（层级制，inspect 聚合 + dispose 递归用）
+        # 本上下文经手注册的监听器 [(event, handler, off)]——dispose 时按域回收无 owner 项
+        self._own_listeners: list[tuple[str, object, "callable"]] = []
 
     # ------------------------------------------------------------ 隔离域（P10）
 
@@ -118,7 +120,7 @@ class Context:
         child = Context(self.root, quiet=self.quiet)
         child._parent = self
         child._isolated = frozenset(service_names)
-        self._bus._children.append(child)
+        self._children.append(child)  # 层级登记：嵌套 isolate 的 realm 深度与递归 dispose 都依赖它
         return child
 
     @property
@@ -192,7 +194,14 @@ class Context:
         return self
 
     def dispose(self) -> None:
-        """逆序 dispose 全部插件（引擎 stop 时调用），disposer 栈随之一并回滚。"""
+        """逆序 dispose 全部插件，随后按域回收监听器。
+
+        - 插件 disposer 自动逆序回滚（owner 监听器随 `self.on` 的 effect 摘除）；
+        - 隔离子域**递归卸载**（逆注册序），子域退场后从父域登记表移除，不留引用；
+        - 经本上下文注册的**无 owner 监听器**一并摘除——宿主长期多会话时不再残留；
+        - 根域 dispose 最后清空整条事件总线（总线归根域所有；子域不清总线，
+          因为它与父域共享）。dispose 幂等，可安全重复调用。
+        """
         for instance in reversed(self._setups):
             fiber = self.fibers.get(instance.name)
             if fiber is not None:
@@ -206,6 +215,23 @@ class Context:
                 fiber["state"] = "DISPOSED"
         self._setups.clear()
         self.services.clear()
+        # 递归卸载隔离子域（逆注册序）；子域 dispose 会把自己从 _children 摘除
+        for child in reversed(list(self._children)):
+            child.dispose()
+        # 按域回收无 owner 监听器（owner 监听器已随插件 disposer 摘除，off 幂等）
+        for _event, _handler, off in self._own_listeners:
+            try:
+                off()
+            except Exception as exc:  # noqa: BLE001 — 清理失败不阻断退出
+                self.warn("dispose", f"监听器摘除失败: {exc}")
+        self._own_listeners.clear()
+        if self._bus is self:
+            # 根域收尾：监听器全部清空（键保留为空列表，结构稳定；子域共享总线，不清）
+            for event_name in self._listeners:
+                self._listeners[event_name] = []
+        # 从父域登记表摘除自己（inspect 聚合与重复 dispose 都依赖登记表准确）
+        if self._parent is not None and self in self._parent._children:
+            self._parent._children.remove(self)
 
     def inspect(self) -> list[dict]:
         """全部 fiber 的快照（name / state / inject / error），供巡检与 doctor。
@@ -272,6 +298,7 @@ class Context:
 
         if owner is not None:
             owner._disposers.append(off)
+        self._own_listeners.append((event, handler, off))
         return off
 
     def emit(self, event: str, *args) -> None:

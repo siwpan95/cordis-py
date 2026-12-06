@@ -13,12 +13,42 @@ YAML 内容包结构::
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
 
 from .manifest import normalize_manifest
+
+
+def _allow_external() -> bool:
+    """是否放行工程目录外的内容包路径（显式逃生口，缺省拒绝）。
+
+    两个入口等价：``load_project(root, allow_external_packs=True)`` 或
+    环境变量 ``DSE_ALLOW_EXTERNAL_PACKS=1``（CLI 的全局
+    ``--allow-external-packs`` 开关即写后者）。
+    """
+    return os.environ.get("DSE_ALLOW_EXTERNAL_PACKS", "").lower() in ("1", "true", "yes")
+
+
+def resolve_pack_path(root: Path, rel: str, *, allow_external: bool | None = None) -> Path:
+    """内容包相对路径 → 绝对路径，并执行**工程目录白名单**校验。
+
+    白名单统一收口在 loader（盘点 B1：此前只在运行时装配链
+    ``SceneService._resolve_inside`` 兑现，check/info/packs/graph/export-html/
+    analyze/i18n-extract 等离线链路缺校验，实测可读取工程目录外任意 YAML）。
+    """
+    if allow_external is None:
+        allow_external = _allow_external()
+    root = root.resolve()
+    path = (root / rel).resolve()
+    if not allow_external and not path.is_relative_to(root):
+        raise ValueError(
+            f"内容包路径越出工程目录: {rel}"
+            f"（只读白名单；确需外部共享包可用 --allow-external-packs 或 DSE_ALLOW_EXTERNAL_PACKS=1）"
+        )
+    return path
 
 
 @dataclass
@@ -59,8 +89,8 @@ def load_pack_file(path: str | Path) -> tuple[dict, dict]:
     return data.get("pack") or {}, scenes
 
 
-def load_project(root: str | Path) -> LoadedProject:
-    """加载整个工程：dse.yml + 全部内容包。"""
+def load_project(root: str | Path, *, allow_external_packs: bool | None = None) -> LoadedProject:
+    """加载整个工程：dse.yml + 全部内容包（路径白名单见 resolve_pack_path）。"""
     root = Path(root)
     manifest = load_yaml(root / "dse.yml")
     if not isinstance(manifest, list):
@@ -72,7 +102,7 @@ def load_project(root: str | Path) -> LoadedProject:
     merged: dict = {}
     manifests = []
     for rel in pack_files:
-        path = (root / rel).resolve()
+        path = resolve_pack_path(root, rel, allow_external=allow_external_packs)
         if not path.is_file():
             raise FileNotFoundError(f"内容包不存在: {rel}（相对于 {root}）")
         raw, pack_scenes = load_pack_file(path)

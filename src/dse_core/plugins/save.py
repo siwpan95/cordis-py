@@ -27,8 +27,11 @@ class SaveService(Service):
     """存档服务（ctx.save，可选插件）。"""
 
     name = "save"
-    # scenes 用于读档时校验场景是否仍存在；achievements 用于解锁列表随档持久化
-    inject = ("state", "engine", "io", "scenes", "achievements")
+    # scenes 用于读档时校验场景是否仍存在。achievements 改为**软依赖**（P0，
+    # 盘点 B2）：原硬依赖导致「只启用 save 不启用 achievements」的工程在装配期
+    # 就响亮崩掉，而 README 把两者列为独立可选插件。可选增强用可选方式取
+    # （与 migrator() 的 save-migrate 处理同范式）。
+    inject = ("state", "engine", "io", "scenes")
 
     def __init__(self, ctx, config):
         super().__init__(ctx, config)
@@ -92,6 +95,17 @@ class SaveService(Service):
         service = self.ctx.services.get("save-migrate")
         return service if service is not None and hasattr(service, "migrate") else None
 
+    def _achievements(self):
+        """取成就服务（可选插件）；未启用或形状不符时返回 None。
+
+        与 migrator() 同范式：achievements 是 README 声明的独立可选插件，
+        不能作为 save 的硬依赖（盘点 B2：实测仅启用 save 的工程启动失败）。
+        """
+        if not self.ctx._has_service("achievements"):
+            return None
+        service = self.ctx._resolve_service("achievements")
+        return service if service is not None and hasattr(service, "unlocked") else None
+
     def save(self, slot: str) -> dict:
         file = self.slot_file(slot)
         record = {
@@ -99,9 +113,11 @@ class SaveService(Service):
             "scene": self.ctx.engine.current,
             "state": self.ctx.state.snapshot(),
             "savedAt": datetime.now(timezone.utc).isoformat(),
-            # 成就解锁随档持久化（审计 F10）
-            "achievements": sorted(self.ctx.achievements.unlocked),
         }
+        # 成就解锁随档持久化（审计 F10）；未启用成就插件时跳过该字段（P0 软依赖）
+        achievements = self._achievements()
+        if achievements is not None:
+            record["achievements"] = sorted(achievements.unlocked)
         migrator = self.migrator()
         if migrator:
             record["version"] = migrator.version
@@ -144,8 +160,11 @@ class SaveService(Service):
                 record["scene"] = fallback
 
             self.ctx.state.restore(record["state"])
-            # 读档恢复成就解锁（内容改版后无效 id 由 achievements.restore 过滤）
-            self.ctx.achievements.restore(record.get("achievements"))
+            # 读档恢复成就解锁（未启用成就插件时跳过；内容改版后无效 id 由
+            # achievements.restore 过滤）
+            achievements = self._achievements()
+            if achievements is not None:
+                achievements.restore(record.get("achievements"))
             self.ctx.engine.goto(record["scene"])
             self.ctx.io.print(f"  已读取存档位 {slot}（场景: {record['scene']}）")
             return True

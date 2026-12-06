@@ -8,8 +8,8 @@
 #
 # 插件分层：
 #   内核层  scenes / state / io / engine     引擎不可拔的四个基础服务
-#   能力层  combat                           接管 scene.mode 的可选玩法
-#          （P3 补 trade / dialogue / diary）
+#   能力层  combat / trade / diary / dialogue / sound / hot-reload / telemetry
+#          （各接管一种 scene.mode 或横切能力，按需在 dse.yml 启用）
 
 # ── 内核层 ──────────────────────────────────────────────────────
 - id: scenes
