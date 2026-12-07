@@ -31,6 +31,12 @@ class HotReloadService(Service):
 
     name = "hot-reload"
     inject = ("scenes", "io")
+    config_schema = {
+        "properties": {
+            "paths": {"type": "list"},                      # 观察的内容目录（缺省 ./content）
+            "debounce": {"type": "float", "default": 200},  # 防抖毫秒
+        }
+    }
 
     def __init__(self, ctx, config):
         super().__init__(ctx, config)

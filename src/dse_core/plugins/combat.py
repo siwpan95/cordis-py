@@ -40,6 +40,13 @@ class CombatService(Service):
 
     name = "combat"
     inject = ("state", "engine", "io")
+    config_schema = {
+        "properties": {
+            "formula": {"type": "dict"},   # 数值公式参数（覆盖 DEFAULT_FORMULA）
+            "enemies": {"type": "dict"},   # 敌人字典
+            "weapons": {"type": "dict"},   # 武器字典
+        }
+    }
 
     def __init__(self, ctx, config):
         super().__init__(ctx, config)

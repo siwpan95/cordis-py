@@ -12,8 +12,10 @@
   `fiber.await_()/update()/restart()/dispose()` 与 `ctx.dispose_fiber()`（单实例，不级联依赖者）。
 - **AI 回写接口**：第三方插件 + `engine/command` + `state` 回写 + `{path}` 插值契约
   （CONTRACT §9）；`tests/test_ai_interface.py` 钉住。
-- **插件 SDK（P2 起步）**：`dse plugin new` 脚手架；entry point 组 `dse_core.plugins`
-  发现（`doctor` 列出，加载失败不静默）；`tests/test_plugin_sdk.py`。
+- **插件 SDK（P2）**：`dse plugin new` 脚手架；entry point 组 `dse_core.plugins`
+  发现（`doctor` 列出，加载失败不静默）；15 个内置插件全部补 `config_schema`
+  （类型/枚举错误在 `ctx.start()` 前报错）；`dse doctor` 静态校验配置；
+  `tests/test_plugin_sdk.py` 17 条。
 - 文档：`STATUS.md` / `ROADMAP.md` / `CONTRACT.md` / `P1-GAP.md` / `CORDIS-RC13-MATRIX.md`。
 - CI：`scripts/ci.sh`、`scripts/check_version.py`、`.workflow/`（Gitee Go）、
   `scripts/build_kernel_wheel.py`（内核独立 wheel 构建 + 100 次启停验证）。

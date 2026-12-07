@@ -34,6 +34,14 @@ class EngineService(Service):
 
     name = "engine"
     inject = ("scenes", "state", "io")
+    config_schema = {
+        "properties": {
+            "entry": {"type": "str"},              # 入口场景覆盖
+            "seed": {},                            # None / int 都合法，不限定类型
+            "maxHistory": {"type": "int", "default": 50},
+            "prompt": {"type": "str", "default": ">> "},
+        }
+    }
 
     def __init__(self, ctx, config):
         super().__init__(ctx, config)

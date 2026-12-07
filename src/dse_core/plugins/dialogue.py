@@ -24,6 +24,7 @@ class DialogueService(Service):
 
     name = "dialogue"
     inject = ("state", "engine", "io")
+    config_schema = {"properties": {}}  # 内容驱动（scene.dialogue），无插件配置
 
     def __init__(self, ctx, config):
         super().__init__(ctx, config)

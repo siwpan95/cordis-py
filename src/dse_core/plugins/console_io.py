@@ -25,6 +25,7 @@ class ConsoleIO(Service):
 
     name = "io"
     inject = ()
+    config_schema = {"properties": {}}  # 无配置项；显式声明供 doctor 巡检
 
     def __init__(self, ctx, config):
         super().__init__(ctx, config)

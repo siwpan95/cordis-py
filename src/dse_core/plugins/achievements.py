@@ -22,6 +22,11 @@ class AchievementsService(Service):
 
     name = "achievements"
     inject = ("state", "engine", "io")
+    config_schema = {
+        "properties": {
+            "list": {"type": "list"},  # 成就定义 [{id, name, when?}]
+        }
+    }
 
     def __init__(self, ctx, config):
         super().__init__(ctx, config)

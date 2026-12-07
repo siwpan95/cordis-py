@@ -32,6 +32,11 @@ class SaveService(Service):
     # 就响亮崩掉，而 README 把两者列为独立可选插件。可选增强用可选方式取
     # （与 migrator() 的 save-migrate 处理同范式）。
     inject = ("state", "engine", "io", "scenes")
+    config_schema = {
+        "properties": {
+            "dir": {"type": "str", "default": "./saves"},  # DSE_SAVE_DIR 可覆盖
+        }
+    }
 
     def __init__(self, ctx, config):
         super().__init__(ctx, config)

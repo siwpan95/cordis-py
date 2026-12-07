@@ -37,6 +37,7 @@ class TelemetryService(Service):
     config_schema = {
         "properties": {
             "file": {"type": "str", "default": "telemetry.jsonl"},
+            "entry": {"type": "str"},  # 可选：覆盖 session/start 里记录的入口
         }
     }
 

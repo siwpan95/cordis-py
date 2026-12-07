@@ -133,6 +133,14 @@ class SoundService(Service):
 
     name = "sound"
     inject = ()
+    config_schema = {
+        "properties": {
+            "mute": {"type": "bool"},                       # DSE_MUTE=1 优先
+            "sampleRate": {"type": "int", "default": 22050},
+            "sounds": {"type": "dict"},                     # 覆盖 PRESETS 音效库
+            "dir": {"type": "str"},                         # 临时 wav 目录
+        }
+    }
 
     def __init__(self, ctx, config):
         super().__init__(ctx, config)

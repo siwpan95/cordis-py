@@ -25,6 +25,12 @@ class I18nService(Service):
 
     name = "i18n"
     inject = ("state",)
+    config_schema = {
+        "properties": {
+            "locales": {"type": "dict"},                    # {locale: 翻译表}
+            "defaultLocale": {"type": "str", "default": "zh-CN"},
+        }
+    }
 
     def __init__(self, ctx, config):
         super().__init__(ctx, config)

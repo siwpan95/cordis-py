@@ -322,6 +322,8 @@ class AiGen(Service):
 dse plugin new my-ai --root ./my-game     # 生成 plugins/my_ai.py + tests/test_my_ai.py + 片段
 ```
 
+- 15 个内置插件全部声明 `config_schema`；`dse doctor` 会在启动前**静态校验配置**
+  （拼写/类型/枚举错误直接点名，退出码 1），不必等 `ctx.start()`；
 - **本地加载**：`dse.yml` 写 `- id: plugins.my_ai.MyAiService`，工程根进 `PYTHONPATH`；
 - **打包发行**：在 `pyproject.toml` 声明 entry point，装包即可被发现（`dse doctor` 列出，加载失败记为问题不静默）：
 

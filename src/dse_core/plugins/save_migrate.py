@@ -29,6 +29,12 @@ class SaveMigrateService(Service):
 
     name = "save-migrate"
     inject = ("state", "io")
+    config_schema = {
+        "properties": {
+            "version": {"type": "int", "default": 1},   # 当前存档版本
+            "migrations": {"type": "dict"},             # {旧版本号: 模块.函数}
+        }
+    }
 
     def __init__(self, ctx, config):
         super().__init__(ctx, config)

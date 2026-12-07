@@ -24,6 +24,7 @@ class DiaryService(Service):
 
     name = "diary"
     inject = ("state", "engine", "io", "scenes")
+    config_schema = {"properties": {}}  # 内容驱动（scene.diary），无插件配置
 
     def __init__(self, ctx, config):
         super().__init__(ctx, config)

@@ -429,6 +429,21 @@ def _cmd_doctor(args) -> int:
             if dep not in classes:
                 problems.append(f"插件 {pid} 依赖未加载的服务: {dep}")
 
+    # 静态配置校验（P2）：把类型/枚举/缺键错误提前到 doctor，不必等 ctx.start()
+    from .runtime import Context as _Context
+
+    for item in (manifest if isinstance(manifest, list) else []):
+        if not isinstance(item, dict) or not item.get("id"):
+            continue
+        pid = item["id"]
+        cls = classes.get(pid)
+        if cls is None:
+            continue
+        try:
+            _Context._validate_config(cls, item.get("config") or {})
+        except Exception as exc:  # noqa: BLE001 — 配置问题就是 doctor 的结论
+            problems.append(f"插件 {pid} 配置校验失败: {exc}")
+
     ordered: list[str] = []
     remaining = dict(classes)
     while remaining:

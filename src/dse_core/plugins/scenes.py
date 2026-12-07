@@ -107,6 +107,11 @@ class SceneService(Service):
 
     name = "scenes"
     inject = ()
+    config_schema = {
+        "properties": {
+            "packs": {"type": "list"},  # 内容包相对路径列表（顺序即覆盖优先级）
+        }
+    }
 
     def __init__(self, ctx, config):
         super().__init__(ctx, config)

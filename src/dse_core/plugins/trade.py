@@ -44,6 +44,13 @@ class TradeService(Service):
 
     name = "trade"
     inject = ("state", "engine", "io")
+    config_schema = {
+        "properties": {
+            "goods": {"type": "dict"},      # 商品表（覆盖 DEFAULT_GOODS）
+            "schedule": {"type": "list"},   # 行情日程（覆盖 DEFAULT_SCHEDULE）
+            "place": {"type": "str"},       # 集市名（场景未写 name 时兜底）
+        }
+    }
 
     def __init__(self, ctx, config):
         super().__init__(ctx, config)

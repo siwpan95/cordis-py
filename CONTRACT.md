@@ -141,7 +141,8 @@ JSON Schema 最小实用子集，零依赖：
 - `required: [key, ...]`：缺键报错；
 - `properties: {key: {"type": "str|int|float|bool|list|dict", "enum": [...], "default": ...}}`：
   缺省默认值、型错报错、枚举越界报错。
-- P2 目标：15 个内置插件全部补齐 config_schema，让 `dse doctor` 能在 `ctx.start()` 前静态发现拼写错误。
+- **P2 已达成**：15 个内置插件全部声明 config_schema（空 schema 也显式声明），
+  类型/枚举错误在 `ctx.start()` 前响亮报错；`tests/test_plugin_sdk.py` 钉住。
 
 ## 7. 上游锁定 rc13 与有意差异〔已冻结〕
 

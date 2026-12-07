@@ -39,6 +39,14 @@ class StateService(Service):
 
     name = "state"
     inject = ()
+    config_schema = {
+        "properties": {
+            "initial": {"type": "dict"},    # 初始状态（内容用到的顶层字段须在此预声明）
+            "bounds": {"type": "dict"},     # 数值护栏 {path: {min/max}}
+            "fatal": {"type": "list"},      # 失败分支 [{when, goto}]
+            "loopKeep": {"type": "list"},   # @loop 跨轮保留的状态路径
+        }
+    }
 
     def __init__(self, ctx, config):
         super().__init__(ctx, config)

@@ -21,7 +21,7 @@
 
 | 项 | 值 |
 |---|---|
-| pytest | **291 passed**（226 历史基线 + 18 条 P0 加固 + 37 条内核独立 + 8 条插件 SDK + 2 条 AI 接口） |
+| pytest | **300 passed**（226 历史基线 + 18 条 P0 加固 + 37 条内核独立 + 17 条插件 SDK + 2 条 AI 接口） |
 | 内核包（P1） | `src/dse_engine/`（DSEngine，零 dse 依赖）；`dse_core.runtime` 为兼容 shim |
 | selfcheck | 6/6 `[ok]`（无头：AST 白名单 / 状态契约 / 图分析 / manifest / 脚本 e2e） |
 | `dse check` | 7 场景 / 3 结局（可达 3），退出码 0 |
@@ -94,11 +94,15 @@ bash scripts/ci.sh          # 本地完整流水线（含 build + twine check + 
   **正式发 PyPI 留到 0.8.0 发版窗口**（与 M1 里程碑对齐，届时 dse-core 声明依赖 dse-engine）。
   本轮不动 PyPI，版本号仍 0.7.0（未发版改动见 CHANGELOG `[Unreleased]`）。
 
-**P2 进展（已开工）**
+**P2 进展（已完成）**
 - ✅ P2-a 插件 SDK 骨架：`dse plugin new` 脚手架（插件 + 测试 + dse.yml/entry point 片段）；
-  entry point 组 `dse_core.plugins` 发现（`doctor` 列出，加载失败记问题不静默）；
-  `tests/test_plugin_sdk.py` 8 条。
-- ⏭ P2-b：15 个内置插件补 `config_schema`；第三方插件经真实安装的 entry point 装配 e2e。
+  entry point 组 `dse_core.plugins` 发现（`doctor` 列出，加载失败记问题不静默）。
+- ✅ P2-b 15 个内置插件全部补 `config_schema`（默认值与代码隐式默认一致，类型错误在 `ctx.start()` 前报错）；
+  伪造 dist-info 的 entry point 发行物在子进程里被真实发现、doctor 列出、`play` 装配并执行 setup。
+- ✅ P2-c `doctor` 静态配置校验：类型/枚举/缺键错误不必等 `ctx.start()`，doctor 直接点名退出码 1。
+- `tests/test_plugin_sdk.py` 17 条（P2 验收要求 ≥15）。
+
+P2 之后：S1（`dse new` 模板 7→12 + `pack.modes` 双向核对）或 P3（离线 AI 工具链），按 ROADMAP 顺序。
 
 > **回写口径（纠正）**：不是离线造包，也不是恢复 ai-dacao 集成；是**运行时命令接口**——
 > 第三方插件调 provider → 写 `state` → 内容用 `{path}` 插值。schema 随包只读，
