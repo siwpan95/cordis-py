@@ -63,10 +63,11 @@ def test_changelog_has_unreleased_section():
     assert "P7" in text and "P8" in text or "宿主骨架" in text
 
 
-def test_version_not_bumped_without_authorization():
-    """1.0.0 发布需授权：工作树仍应停在 0.7.0，避免误发。"""
+def test_version_bumped_for_authorized_release():
+    """授权后发版：pyproject / sdk 必须是 1.0.0，且 CHANGELOG 有对应小节。"""
     from dse_core.sdk import __version__
 
-    assert __version__ == "0.7.0"
+    assert __version__ == "1.0.0"
     text = (_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert re.search(r'^version = "0\.7\.0"$', text, re.M)
+    assert re.search(r'^version = "1\.0\.0"$', text, re.M)
+    assert "## [1.0.0]" in (_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")

@@ -2,7 +2,9 @@
 
 格式参考 Keep a Changelog；版本号随提交入库，发版前与 `git tag` / PyPI 三方核对。
 
-## [Unreleased] — P0 + P1（0.7.0 之后的未发版改动）
+## [Unreleased]
+
+## [1.0.0] — 2026-12-07（P0–P8 首发）
 
 ### Added
 - **DSEngine 内核包**：`src/dse_engine/`（`Service` / `Context` / `Fiber`，零 dse 依赖）；

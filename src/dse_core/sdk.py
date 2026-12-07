@@ -39,7 +39,7 @@ from .plugins.telemetry import TelemetryService
 from .plugins.trade import TradeService
 from .runtime import Context, Service
 
-__version__ = "0.7.0"
+__version__ = "1.0.0"
 
 __all__ = [
     "__version__",

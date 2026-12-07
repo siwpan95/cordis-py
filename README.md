@@ -21,7 +21,7 @@
 （连字符 vs 下划线；CLI 命令是 `dse`。⚠ 别和 Gitee 上的 Node 版仓库 `siwpan/dse-core` 弄混 ——
 **PyPI 上的 `dse-core` 就是本仓**，见 `pyproject.toml` 的 `name`。）
 
-> **版本已对齐（2026-11-15）**：PyPI 最新 = `pyproject.toml` = `dse_core.__version__` = **0.7.0**。
+> **版本已对齐（2026-12-07）**：`pyproject.toml` = `dse_core.__version__` = **1.0.0**（P0–P8 首发）。
 > 历史漂移与补发版过程见 [PLAN.md §7.4](PLAN.md)；发版前用 `importlib.metadata.version("dse-core")` 与 PyPI JSON API 双向核对。
 > 当前开发状态 / 质量门 / 已知边界见 [STATUS.md](STATUS.md)；后续三主线路线见 [ROADMAP.md](ROADMAP.md)。
 
