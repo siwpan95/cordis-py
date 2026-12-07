@@ -36,5 +36,17 @@ assets:
     kind: record
     freshness: never
     expires: never
+  - path: docs/HOSTING.md
+    kind: record
+    freshness: never
+    expires: never
+  - path: docs/AI-GUIDE.md
+    kind: record
+    freshness: never
+    expires: never
+  - path: docs/RELEASING.md
+    kind: record
+    freshness: never
+    expires: never
 knowledge:
   toolkit: none

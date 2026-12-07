@@ -79,13 +79,15 @@ dse new --list                   # 12 个内容模板（puzzle/achievement/i18n/
 dse new my-pack --template puzzle   # 生成包 + 自动装配所需插件 + 跑 check/doctor
 dse graph --format mermaid       # 导出场景图（Mermaid / DOT，Twine 图谱的 CLI 对应物）
 dse test --script "1,1,a,a,a,a,2" --expect-scene end-hero   # 战斗线脚本回归（7 步，实测到真结局）
-dse export-html -o game.html     # 导出单文件 HTML 播放器（双击即玩）
+dse export-html -o game.html     # 导出单文件 HTML 播放器（双击即玩；默认零依赖静态版）
+dse export-html -o game.html --ai  # 追加可选 AI 续写面板（密钥运行时自填，不内嵌、不参与流转）
 dse ai generate spec.yml --root .   # PackSpec → 扫描/六门禁 → 合并（坏包不落盘）
 dse explain                      # 门禁报错翻成人话 + 修复建议
 dse ai test --root .             # 从场景图生成 dse test 脚本骨架
 dse ai i18n --locale en-US --root .  # 增量翻译（stub 断网可跑）
 dse inspect --json               # 实时 fiber 快照（机读，供编排/巡检）
 dse doctor --live                # 真正装配一次并显示实时 fiber 状态
+dse serve --port 8765            # HTTP API + SSE Web 宿主（浏览器打开 http://127.0.0.1:8765/）
 ```
 
 以上命令全部针对**包内自带 starter 示例**实跑核对过；换用自己的工程时把示例剧本替换为内容包里的真实选项序列。
@@ -238,9 +240,11 @@ dse_core/          # 内容应用层（场景即字典）
 ├── runtime.py     # 兼容 shim：重导出 dse_engine（旧 import 不破，保留 ≥1 大版本）
 ├── sdk.py         # 编程式门面（create_engine / play / inspect_project）
 ├── ai/            # AI 工具链（PackSpec / provider / 六门禁 / explain / 测试 / 翻译）
-├── cli.py         # 命令行 dse（18 子命令）：play / scenes / info / check / packs /
+├── host/          # 宿主骨架（SessionRunner / HTTP API+SSE / Discord 适配器）
+├── cli.py         # 命令行 dse（19 子命令）：play / scenes / info / check / packs /
                    # saves / doctor / new / plugin / graph / test / export-html /
-                   # analyze / explain / inspect / ai / i18n-extract / traverse / coverage
+                   # analyze / explain / inspect / serve / ai / i18n-extract /
+                   # traverse / coverage
 └── plugins/       # 内核层 scenes/state/console_io/engine
                    # 能力层 combat/trade/diary/dialogue（各接管一种 scene.mode）
                    # 系统层 save/save-migrate/achievements/i18n
@@ -395,6 +399,12 @@ talk:
 - 卸载插件自动撤销 provider/缓存（`self.effect`）；`ai/fallback` 事件可被音效/UI 订阅；
 - `ai.last` 存最近一段，`ai.summary` 存最近 6 行；PII 在 provider 层统一清洗；
 - `dse check / traverse / coverage` 按静态边校验，AI 不可用时全部结局仍可覆盖。
+
+## 宿主接入（P7）
+
+`dse serve` 起 HTTP API + SSE Web；`SessionRunner` 让每个会话独立 isolate 子域。
+IO 契约（`stream / render_choice / async_ask / session_bind`）、插件注册、存档目录
+对齐方式见 [docs/HOSTING.md](docs/HOSTING.md)。
 
 ## 多会话与可观测（P5）
 

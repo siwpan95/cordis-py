@@ -59,6 +59,18 @@ class ConsoleIO(Service):
         for line in str(text).splitlines() or [""]:
             self.print(line)
 
+    def render_choice(self, index: int, text: str) -> None:
+        """选项渲染契约（P7）：宿主可替换为按钮/卡片。"""
+        self.print(f"  [{index}] {text}")
+
+    def async_ask(self, prompt: str = "> ") -> str:
+        """异步输入契约（P7）：默认同步实现；异步宿主可覆盖为 await 队列。"""
+        return self.ask(prompt)
+
+    def session_bind(self, session_id: str) -> None:
+        """会话绑定契约（P7）：宿主把 session id 交给 IO，便于日志/存档分槽。"""
+        self.session_id = str(session_id)
+
     def wake(self, text: str = "") -> None:
         """注入一条虚拟输入（热重载等场景用来打断等待、触发重渲染）。"""
         if self.scripted is None:

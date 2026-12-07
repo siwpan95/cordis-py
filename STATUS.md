@@ -21,13 +21,13 @@
 
 | 项 | 值 |
 |---|---|
-| pytest | **407 passed**（226 基线 + 18 P0 + 37 内核 + 17 SDK + 2 AI + 15 S1 + 22 P3 + 18 P4 + 20 P5 + 32 P6） |
+| pytest | **444 passed**（226 基线 + 18 P0 + 37 内核 + 17 SDK + 2 AI + 15 S1 + 22 P3 + 18 P4 + 20 P5 + 32 P6 + 20 P7 + 17 P8） |
 | 内核包（P1） | `src/dse_engine/`（DSEngine，零 dse 依赖）；`dse_core.runtime` 为兼容 shim |
 | selfcheck | 6/6 `[ok]`（无头：AST 白名单 / 状态契约 / 图分析 / manifest / 脚本 e2e） |
 | `dse check` | 7 场景 / 3 结局（可达 3），退出码 0 |
 | `dse traverse` | 访问 7 场景 / 9 边 / 3 结局 / 39 条完整路径，1 条预期截断（start 自环） |
 | `dse coverage` | 3 结局全 `[T]`，缺来源 0，退出码 0 |
-| 插件 / CLI | 16 个内置插件（P6 `ai-narrator`）/ 18 个 CLI 子命令 |
+| 插件 / CLI | 16 个内置插件（P6 `ai-narrator`）/ 19 个 CLI 子命令（P7 `serve`） |
 
 复现命令（仓库根目录执行；`<PYTHON>` 他机按自身解释器替换）：
 
@@ -156,7 +156,28 @@ bash scripts/ci.sh          # 本地完整流水线（含 build + twine check + 
 - ✅ 对话结果写 `ai.last`，最近 6 行写 `ai.summary`（随档）。
 - `tests/test_ai_narrator.py` 32 条；用真实引擎实测正常对话与端点故障降级。
 
-下一步：P7（S3 宿主与端侧骨架）按 ROADMAP。
+**P7 进展（已完成）**
+- ✅ IO 契约扩展：`stream / render_choice / async_ask / session_bind`，`ConsoleIO` 默认实现、
+  `BufferIO` 供宿主使用，旧接口不变。
+- ✅ 三端骨架：HTTP API（`POST /run`）、SSE Web（`GET /events` + 最小页面）、
+  Discord 适配器（格式/解析/运行，不接网关、不内置 token）；`dse serve` 一条命令起服务。
+- ✅ 会话管理复用 P5 isolate：每会话独立 scenes/state/engine + 事件命名空间；
+  宿主指南 `docs/HOSTING.md`（IO 替换 / 插件注册 / 存档目录）。
+- ✅ 四端对照：同一内容包 + 同一脚本，Console / API / SSE / Discord `final_scene` 完全一致。
+- `tests/test_host_p7.py` 20 条。
+
+**P8 进展（代码完成；发版暂停待授权）**
+- ✅ `export-html --ai`：默认导出仍是零依赖静态单文件（字节级不加 AI 代码）；
+  `--ai` 才追加可选面板，密钥运行时自填、**不内嵌 HTML**、AI 输出**不参与流转**；
+  无 key / 端点不可用时降级为静态阅读。
+- ✅ 文档：`docs/AI-GUIDE.md`（三层 AI 与信任边界）、`docs/RELEASING.md`（发版仪式 + 待授权清单）；
+  README 命令清单 19 / 架构含 `host/`；pkm 资产补齐；classifier 升 Beta（3.14 已有）。
+- ⏸ **1.0.0 发版待授权**：版本号升级、`v1.0.0` annotated tag、PyPI 上传（dse-core，
+  是否同步发 dse-engine 0.1.0）、Gitee Release —— 见 `docs/RELEASING.md` §5。
+- 测试 427→444（9 条导出 + 8 条收官一致性）。
+
+**流程状态**：P0 / P1 / S1 / P2 / P3 / P4 / P5 / P6 / P7 / P8 代码与文档全部完成；
+唯一剩余是需授权的发版动作。
 
 > **回写口径（纠正）**：不是离线造包，也不是恢复 ai-dacao 集成；是**运行时命令接口**——
 > 第三方插件调 provider → 写 `state` → 内容用 `{path}` 插值。schema 随包只读，

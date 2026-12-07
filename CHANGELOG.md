@@ -20,6 +20,12 @@
   telemetry-pack / ai-scene），`--list` / `--dry-run`，生成时自动装配所需插件并跑
   check + doctor；`pack.modes` / `requires.plugins` / `requires.state` 声明与 dse.yml
   双向核对（缺装/缺状态字段报错，已装未使用警告）。
+- **导出端 AI（P8）**：`dse export-html --ai` 可选续写面板；默认静态资产不变；
+  密钥运行时自填、不内嵌；AI 输出不参与流转；无 key 自动降级。
+- 文档：`docs/AI-GUIDE.md` / `docs/RELEASING.md`；classifier 升 Beta。
+- **宿主骨架（P7）**：IO 契约扩为 `stream / render_choice / async_ask / session_bind`；
+  `SessionRunner`（每会话 isolate 子域）+ HTTP API `POST /run` + SSE `/events` +
+  Discord 适配器；`dse serve`；四端同剧本 `final_scene` 一致对照测试；`docs/HOSTING.md`。
 - **运行时 AI 插件（P6）**：`ai-narrator` 接管 `mode: ai-dialogue`；`AiDialogue` schema
   （fallback 必填）；AI 只产文本、流转走静态边；预算/超时/失败自动降级 + `ai/fallback`；
   缓存 + seed 可复现；PII 清洗；IO `stream()` 契约；`ai.last` / `ai.summary` 回写。

@@ -369,8 +369,52 @@ render();
 """
 
 
+_AI_PANEL = """
+<section id="ai-panel" style="margin-top:2rem;border-top:1px solid #444;padding-top:1rem">
+  <h3>AI 续写（可选）</h3>
+  <p style="font-size:.9em;color:#aaa">
+    密钥只保存在本页内存，<b>不写入文件</b>；AI 只产文本，<b>不参与场景流转</b>。
+    无 key / 端点不可用时自动降级为静态阅读。
+  </p>
+  <input id="ai-endpoint" placeholder="http://127.0.0.1:8010/v1" style="width:100%;margin:.2rem 0">
+  <input id="ai-model" placeholder="model（如 hf-local-4b）" style="width:100%;margin:.2rem 0">
+  <input id="ai-key" type="password" placeholder="API key（可留空）" style="width:100%;margin:.2rem 0">
+  <textarea id="ai-prompt" style="width:100%;height:4rem;margin:.2rem 0">续写当前场景，2-3 句，留悬念。</textarea>
+  <button onclick="aiGenerate()">生成</button>
+  <pre id="ai-out" style="white-space:pre-wrap;color:#ddd"></pre>
+</section>
+<script>
+async function aiGenerate() {
+  const endpoint = (document.getElementById('ai-endpoint').value || '').replace(/\\/$/, '');
+  const key = document.getElementById('ai-key').value;
+  const model = document.getElementById('ai-model').value || 'dse-ai';
+  const prompt = document.getElementById('ai-prompt').value;
+  const out = document.getElementById('ai-out');
+  if (!endpoint) { out.textContent = '（未填端点，保持静态阅读）'; return; }
+  out.textContent = '生成中…';
+  try {
+    const response = await fetch(endpoint + '/chat/completions', {
+      method: 'POST',
+      headers: Object.assign({'Content-Type': 'application/json'},
+                             key ? {'Authorization': 'Bearer ' + key} : {}),
+      body: JSON.stringify({model: model, messages: [{role: 'user', content: prompt}],
+                            temperature: 0.8, stream: false})
+    });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const data = await response.json();
+    out.textContent = (data.choices && data.choices[0] && data.choices[0].message
+                       && data.choices[0].message.content) || '（空响应）';
+  } catch (error) {
+    out.textContent = '（AI 不可用，已降级为静态阅读：' + error.message + '）';
+  }
+}
+</script>
+"""
+
+
 def render_html(scenes: dict, entry: str, initial: dict, title: str = "字典场景引擎",
-                *, bounds: dict | None = None, fatal: list | None = None) -> str:
+                *, bounds: dict | None = None, fatal: list | None = None,
+                ai: bool = False) -> str:
     """生成单文件 HTML 播放器文本。
 
     0.7.0：``bounds`` / ``fatal`` 来自 dse.yml 的 state 插件配置，内嵌进播放器，
@@ -395,4 +439,8 @@ def render_html(scenes: dict, entry: str, initial: dict, title: str = "字典场
         "readingExits": mode_reading_exits(scenes),
     }
     payload = json.dumps(data, ensure_ascii=False)
-    return _TEMPLATE.replace("__TITLE__", str(title)).replace("__DATA__", payload)
+    html = _TEMPLATE.replace("__TITLE__", str(title)).replace("__DATA__", payload)
+    if ai:
+        # 默认导出保持零依赖静态版；--ai 只追加一个可选面板，不改变场景/流转数据
+        html = html.replace("</body>", _AI_PANEL + "</body>")
+    return html

@@ -1000,10 +1000,12 @@ def _cmd_export_html(args) -> int:
     out_path = Path(args.output or f"{Path(data['root']).name}.html")
     title = args.title or Path(data["root"]).name
     out_path.write_text(
-        render_html(scenes, entry, initial, title=title, bounds=bounds, fatal=fatal),
+        render_html(scenes, entry, initial, title=title, bounds=bounds, fatal=fatal,
+                    ai=bool(getattr(args, "ai", False))),
         encoding="utf-8",
     )
-    print(f"已导出单文件播放器: {out_path}（{len(scenes)} 场景，警告 {len(warnings)} 条）")
+    suffix = "，含可选 AI 面板（密钥运行时自填，不内嵌）" if getattr(args, "ai", False) else ""
+    print(f"已导出单文件播放器: {out_path}（{len(scenes)} 场景，警告 {len(warnings)} 条{suffix}）")
     return 0
 
 
@@ -1295,6 +1297,14 @@ def _cmd_ai_i18n(args) -> int:
         return 1
 
 
+def _cmd_serve(args) -> int:
+    """P7：HTTP API + SSE Web 宿主（标准库，零新增依赖）。"""
+    from .host.api import serve
+
+    serve(args.root, args.host, args.port)
+    return 0
+
+
 def _cmd_explain(args) -> int:
     """把门禁报错翻成人话 + 修复建议（只读，不依赖 provider）。"""
     from .ai.explain import collect
@@ -1379,6 +1389,8 @@ def main(argv: list[str] | None = None) -> int:
     p_html = sub.add_parser("export-html", help="导出单文件 HTML 播放器（normal 模式工程）")
     p_html.add_argument("-o", "--output", help="输出文件（缺省 <工程名>.html）")
     p_html.add_argument("--title", help="页面标题（缺省取工程目录名）")
+    p_html.add_argument("--ai", action="store_true",
+                        help="追加可选 AI 续写面板（默认零依赖静态版；密钥运行时自填，不内嵌）")
     p_html.add_argument("--root", default=None, help="工程根目录")
     p_html.set_defaults(func=_cmd_export_html)
 
@@ -1392,6 +1404,12 @@ def main(argv: list[str] | None = None) -> int:
     p_explain = sub.add_parser("explain", help="把 check/traverse/coverage 报错翻成人话 + 修复建议")
     p_explain.add_argument("--root", default=None, help="工程根目录")
     p_explain.set_defaults(func=_cmd_explain)
+
+    p_serve = sub.add_parser("serve", help="HTTP API + SSE Web 宿主（P7 骨架）")
+    p_serve.add_argument("--host", default="127.0.0.1", help="监听地址（缺省回环）")
+    p_serve.add_argument("--port", type=int, default=8765, help="端口（缺省 8765）")
+    p_serve.add_argument("--root", default=None, help="工程根目录")
+    p_serve.set_defaults(func=_cmd_serve)
 
     p_inspect = sub.add_parser("inspect", help="输出实时 fiber 快照（--json 机读）")
     p_inspect.add_argument("--json", action="store_true", help="输出 JSON")
