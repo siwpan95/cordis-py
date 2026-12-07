@@ -46,24 +46,35 @@
 **P1 采纳**：`use()` 别名、`waterfall` 别名、异步 effect/adispose/astart、`fiber.await_/update/restart`、单实例 `dispose_fiber`。
 **P1 记为有意差异**：Component 三形态、StandardSchemaV1、`isolate(name,label)` 的标签语义、`std:` 命名空间（rc14，不追）。
 
-## 3. "回写"的真实含义与最小链路
+## 3. "回写"的真实含义：运行时命令接口，不是离线造包
 
 **现状（只读）**：AI 侧对本仓内容只有读取能力——`check/traverse/coverage/graph/export-html` 全是只读消费；
-唯一"生成"入口 `dse new` 是静态模板，没有 AI 产物落盘通道。
+`dse new` 只是静态模板，没有 AI 产物落盘通道。
 
-**目标（回写）**：AI 产出的内容**只能以草稿形态**写回，经全部门禁才允许合并：
+**真实形态（`dict-scene-engine@python`，commit `d1a538b` 已实证）**：
+AI 回写是**运行时接口**——第三方插件监听 `engine/command`，收到 `ai <提示>` 后调
+OpenAI 兼容端点生成，把结果写进 `state["ai.last"]`，后续场景用 `{ai.last}` 插值读取；
+`reroll/重写` 用上一条提示重生成；端点挂了只提示、不崩。
 
 ```
-PackSpec（中间表示）──AI──▶ .draft.yml ──▶ validate_pack → validate_scenes
-      → find_dangling → dse check → dse traverse → dse coverage
-      → 全过才允许合并进 content/（--force 也只写 draft）
+玩家输入 ai <提示> ──▶ engine/command 拦截（逆注册序）
+                    ──▶ 插件调 OpenAI 兼容端点（urllib，零依赖）
+                    ──▶ state["ai.last"] = 生成文本
+                    ──▶ 后续场景 {ai.last} 插值 / reroll 重写
 ```
 
-约束（沿用 ROADMAP §0 确定性原则）：
-- AI 只产文本与**静态 YAML 边**，不产运行时 `goto` 决策；
-- 产物 AST 扫描：禁 `import` / 函数调用 / 下划线属性 / 越界路径；
-- provider 首版 = **OpenAI 兼容 HTTP + 离线 stub**，零厂商 SDK、零新增三方依赖，key 只读 env；
-- stub 保证 CI 断网无密钥全绿；provider 失败自动降级为静态兜底，不阻塞 `play`。
+**为什么必须是命令式**：`scene.schema.json` 随包发布且只读，`mode` 枚举只允许
+`normal/battle/trade/diary/dialogue`，自定义字段被 `additionalProperties: false` 拒。
+**改 schema 不可接受**，所以正确的缝是 `engine/command` + `state`，不是新增 mode、不是改引擎。
+
+**P1-c 的交付因此收敛为"接口契约 + 契约测试"，而不是往核心里塞一个 AI 插件**：
+- 钉住：`模块.类名` 第三方插件加载、`engine/command` 逆注册序拦截、`state.set/get`、
+  `{path}` 插值、provider 失败降级——见 `tests/test_ai_interface.py`；
+- provider 形态：OpenAI 兼容 HTTP（`/v1/chat/completions`）+ 离线 stub，零厂商 SDK；
+- **不交付**：新增 mode、schema 扩展、内置 `ai` 插件形态。
+
+**离线造包（PackSpec → .draft.yml → 六门禁）降级为 A1 后续能力**，不是 P1-c 主路径；
+若将来要做，仍受"AI 不产 `goto`、只产静态边"约束。
 
 ## 4. provider 形态（参照 peasy-ai 的现有能力，不在本仓引入其代码）
 
@@ -78,7 +89,7 @@ PackSpec（中间表示）──AI──▶ .draft.yml ──▶ validate_pack �
 |---|---|---|---|
 | P1-a | 契约冻结 + rc13 矩阵 | `CORDIS-RC13-MATRIX.md`、CONTRACT 增补异步/控制面 | 每条：已对齐/不适用/有意差异 + 理由 |
 | P1-b | DSEngine 抽包 + 异步生命周期 | `src/dse_engine/`、`dse_core.runtime` shim、async_setup/astart、异步 effect/adispose、fiber `await_/update/restart`、单实例 dispose | 244 基线不降 + 内核单测 ≥30 + 100 次启停无残留 |
-| P1-c | AI 回写内容最小链路 | `PackSpec` 契约、`dse ai generate`（draft→六门禁）、provider 层（OpenAI 兼容+stub） | 断网无密钥全绿；坏包被拦且不落盘 |
+| P1-c | AI 回写接口（命令式） | 契约测试（第三方插件 / engine/command / state 回写 / 插值 / 降级）+ provider 形态说明 | `tests/test_ai_interface.py` 全绿；真实插件（dict-scene-engine@python `d1a538b`）在 P1 内核上可跑 |
 | P1-d | 收尾 | 文档回填、CHANGELOG、版本决策 | 全量门禁 + 构建 |
 
 > P2（SDK/entry point）、P4（对齐矩阵扩展）、P5（多会话）、P6（运行时 AI 插件）仍按 ROADMAP，

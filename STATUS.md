@@ -84,5 +84,11 @@ bash scripts/ci.sh          # 本地完整流水线（含 build + twine check + 
 **P1 进展**
 - ✅ P1-a 契约冻结：CONTRACT 增补 `use/waterfall/once`、异步生命周期、Fiber 控制面；rc13 矩阵入仓。
 - ✅ P1-b 内核抽包：`dse_engine` + shim + 37 条内核独立测试 + 100 次启停压测。
-- ⏭ P1-c AI 回写最小链路（PackSpec / `dse ai generate` / provider stub）。
+- ✅ P1-c AI 回写接口实证：契约钉在 `tests/test_ai_interface.py`（第三方插件 / `engine/command` /
+  `state` 回写 / `{path}` 插值 / 降级）；用 `dict-scene-engine@python` 的真实 `plugins/ai_gen.py`
+  （commit `d1a538b`）在 P1 内核上实测：`ai <提示>` 生成并回写、`reroll` 重写、端点不可用仅提示不崩。
 - ⏭ P1-d 收尾与版本决策（是否把 `dse-engine` 独立发 PyPI）。
+
+> **回写口径（纠正）**：不是离线造包，也不是恢复 ai-dacao 集成；是**运行时命令接口**——
+> 第三方插件调 provider → 写 `state` → 内容用 `{path}` 插值。schema 随包只读，
+> 所以绕开 schema 走 `engine/command` 是正确的缝（见 CONTRACT §9）。

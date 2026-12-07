@@ -167,7 +167,25 @@ JSON Schema 最小实用子集，零依赖：
 - 15 个 CLI 子命令语义不回退；破坏性变更只放 1.0 且附迁移脚本。
 - `dse.yml` 现有工程不改一行仍能启动（P4 验收门）。
 
-## 附录 A：PackSpec 最小字段集（P3 A1 起点，先定数据契约）
+## 9. AI 回写接口（第三方插件路径，P1 实证）〔已实现〕
+
+AI 回写的正确缝是 **`engine/command` + `state`**，不是新增 `mode`、不是改 `scene.schema.json`
+（schema 随包只读，`mode` 枚举与 `additionalProperties: false` 会拒绝自定义字段）。
+
+契约（`tests/test_ai_interface.py` 钉住）：
+
+1. **插件加载**：`dse.yml` 写 `- id: 模块.类名`，模块随宿主工程分发（`PYTHONPATH` 可见），
+   不在引擎安装包内；第三方插件继承 `Service` 并声明 `inject`。
+2. **命令拦截**：`self.on("engine/command", handler)`；返回 `{"type": "noop"}` 表示已处理，
+   返回 `None` 放行给后续监听器与引擎默认命令。
+3. **回写**：通过 `ctx.state.set(path, value)` 写入内容作者约定的路径（如 `ai.last`）；
+   引擎不解释语义。后续场景用 `{path}` 插值读取。
+4. **provider**：插件自行调 OpenAI 兼容 `/v1/chat/completions`（零依赖 `urllib` 即可）；
+   失败必须降级为友好提示，不崩溃、不阻塞主循环。
+5. **不做**：内置 AI 插件形态、新增 mode、schema 扩展。参考实现见
+   `dict-scene-engine@python` 的 `plugins/ai_gen.py`（commit `d1a538b`）。
+
+## 附录 A：PackSpec 最小字段集（A1 后续能力，**非 P1-c 主路径**）
 
 离线 AI 生成内容包（`dse ai generate`）的中间表示，只描述**要什么**，不描述怎么走：
 
