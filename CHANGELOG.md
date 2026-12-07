@@ -20,6 +20,9 @@
   telemetry-pack / ai-scene），`--list` / `--dry-run`，生成时自动装配所需插件并跑
   check + doctor；`pack.modes` / `requires.plugins` / `requires.state` 声明与 dse.yml
   双向核对（缺装/缺状态字段报错，已装未使用警告）。
+- **对齐与巡检（P4）**：可选 reactive 装配（依赖消失级联卸载 / 恢复重载，默认关）；
+  `dse inspect --json`、`dse doctor --live`；YAML/配置错误定位到 `file:line`；
+  开局入口校验附相近候选；矩阵补代码/测试映射与升级吸收流程。
 - **AI 工具链（P3）**：`PackSpec` + `dse ai generate`（扫描 + 六门禁 + 失败不落盘）；
   provider 三实现（stub / OpenAI 兼容 / 本地）；`dse explain`；`dse ai test`；
   `dse ai i18n`（增量翻译）；`dse analyze --summary`。

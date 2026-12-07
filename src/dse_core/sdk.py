@@ -160,18 +160,45 @@ def create_engine(root: str | Path | None = None, *, entry: str | None = None,
             # 外部显式设置的 DSE_ENTRY 仍按 engine.py 的既有优先级生效。
             config = {**(config or {}), "entry": str(entry)}
         cls = _resolve_plugin(item.get("name") or item["id"])
+        try:
+            Context._validate_config(cls, config or {})
+        except ValueError as exc:
+            line = loader.locate_manifest_entry(root / "dse.yml", item["id"])
+            where = f"{root / 'dse.yml'}:{line}" if line else str(root / "dse.yml")
+            raise ValueError(f"{where}: 插件 {item['id']} 配置错误: {exc}") from exc
         ctx.plugin(cls, config)
     ctx.start()
     return ctx
+
+
+def assert_entry(ctx, entry: str | None = None, label: str | None = None) -> None:
+    """P4：开局前校验入口场景（附相近候选）。只在实际游玩路径调用，不改装配层。"""
+    import difflib
+
+    scenes = ctx.services.get("scenes")
+    engine = ctx.services.get("engine")
+    if scenes is None:
+        return
+    target = str(entry) if entry else str(getattr(engine, "entry", ""))
+    if target and not scenes.has(target):
+        where = label or ("--entry" if entry else "engine.entry")
+        close = difflib.get_close_matches(target, list(scenes.ids), n=3)
+        hint = f"；相近: {', '.join(close)}" if close else ""
+        raise ValueError(f"入口场景不存在（{where}）: {target}{hint}")
 
 
 def play(root: str | Path | None = None, *, entry: str | None = None,
          quiet: bool = True) -> int:
     """装配并跑完整局（阻塞到退出/结局），返回进程退出码。"""
     ctx = create_engine(root, entry=entry, quiet=quiet)
-    engine = ctx.services["engine"]
-    engine.start()
-    return engine.exit_code
+    try:
+        assert_entry(ctx, entry)
+        engine = ctx.services["engine"]
+        engine.start()
+        return engine.exit_code
+    except Exception:
+        ctx.dispose()
+        raise
 
 
 def load_dict(root: str | Path | None = None) -> dict:

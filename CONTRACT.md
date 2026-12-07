@@ -111,7 +111,27 @@ ctx.dispose_fiber("state")      # 同步版；异步 disposer 最佳努力排空
 ```
 
 约束：`update` / `restart` / 单实例 `dispose` **不级联**依赖它的服务或子域（依赖者继续持旧引用，
-由 `inspect()` 暴露）；级联卸载留 P5 多会话阶段。该限制写进 SDK 文档，不静默。
+由 `inspect()` 暴露）。
+
+### reactive 装配（P4，可选，默认关闭）
+
+```python
+ctx = Context(root, reactive=True)
+ctx.uninstall_fiber("state")     # 先级联卸载依赖者（叶 → 根），最后卸目标
+ctx.reinstall_fiber("state")     # 按拓扑序恢复；被级联卸载的组件保留原配置
+await ctx.areinstall_fiber(...)  # 事件循环内用异步版
+```
+
+- 默认 `reactive=False` 时 `uninstall_fiber` 与 `dispose_fiber` 完全一致，保持一次性装配的确定性；
+- 不监听文件系统：`dse.yml` 变更的**整树 diff/热重挂**留 P5；单插件热更仍走 `fiber.update()`；
+- `reinstall` 失败即上抛（不吞异常），已恢复的组件保持 ACTIVE，由 `inspect()` 可见。
+
+### 入口与配置错误定位（P4）
+
+- YAML 语法错误：`file:line:column`；
+- 插件配置错误：`dse.yml:<行号>: 插件 <id> 配置错误: ...`；
+- 开局入口校验（`--entry` / `engine.entry`）：入口不存在时列出相近场景；装配层 `create_engine` 不校验，
+  避免把"测试占位 entry"当成错误（校验只在 `play` / CLI 实际游玩路径触发）。
 
 ## 4. effect / dispose 契约〔已实现〕
 

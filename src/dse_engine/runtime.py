@@ -222,12 +222,16 @@ class Fiber:
 class Context:
     """服务容器 + 配置 + 事件总线。"""
 
-    def __init__(self, root: str | Path, quiet: bool = True):
+    def __init__(self, root: str | Path, quiet: bool = True, reactive: bool = False):
         self.root = Path(root)
         self.quiet = quiet
+        # P4 可选特性：依赖消失自动卸载、恢复自动重载。默认关闭，保持一次性装配的确定性。
+        self.reactive = bool(reactive)
         self.services: dict[str, Service] = {}
         self._plugins: list[tuple[type[Service], dict]] = []
         self._classes: dict[str, type[Service]] = {}
+        self._last_configs: dict[str, dict] = {}
+        self._reactive_unloaded: list[tuple[str, dict]] = []
         self._listeners: dict[str, list] = {}
         self._setups: list[Service] = []
         self.fibers: dict[str, dict] = {}  # name -> {"state", "inject", "error"}
@@ -322,6 +326,7 @@ class Context:
                     instance = cls(self, merged)
                     self.services[name] = instance
                     self._setups.append(instance)
+                    self._last_configs[name] = merged
                     instance.setup()
                 except Exception as exc:
                     fiber["state"] = "FAILED"
@@ -357,6 +362,7 @@ class Context:
             self._dispose_instance_sync(instance)
         self._setups.clear()
         self.services.clear()
+        self._reactive_unloaded.clear()
         for child in reversed(list(self._children)):
             child.dispose()
         for _event, _handler, off in self._own_listeners:
@@ -377,6 +383,7 @@ class Context:
             await self._dispose_instance_async(instance)
         self._setups.clear()
         self.services.clear()
+        self._reactive_unloaded.clear()
         for child in reversed(list(self._children)):
             await child.adispose()
         for _event, _handler, off in self._own_listeners:
@@ -442,6 +449,57 @@ class Context:
         fiber["state"] = "DISPOSED"
         self._warn_active_dependents(name)
 
+    def uninstall_fiber(self, name: str) -> None:
+        """P4 可选 reactive：卸载组件；reactive=True 时级联卸载依赖它的组件。
+
+        默认（reactive=False）与 ``dispose_fiber`` 完全一致，不改变一次性装配语义。
+        """
+        instance = self.services.get(name)
+        if instance is not None:
+            self._last_configs[name] = dict(instance.config or {})
+        if not self.reactive:
+            self.dispose_fiber(name)
+            return
+        victims = self._dependents_of(name)
+        for victim in reversed(victims):  # 先卸叶子，再卸中间层
+            self._reactive_unloaded.append((victim.name, dict(victim.config or {})))
+            self.dispose_fiber(victim.name)
+        self.dispose_fiber(name)  # 依赖者全部退场后再卸被依赖者，避免中间态告警
+
+    def _dependents_of(self, removed: str) -> list[Service]:
+        """按依赖闭包求「会因 removed 消失而失效」的 ACTIVE 组件（不含 removed 自身）。"""
+        unavailable = {removed}
+        victims: list[Service] = []
+        changed = True
+        while changed:
+            changed = False
+            for instance in list(self._setups):
+                if instance.name in unavailable:
+                    continue
+                if any(dep in unavailable for dep in getattr(type(instance), "inject", ())):
+                    victims.append(instance)
+                    unavailable.add(instance.name)
+                    changed = True
+        return victims
+
+    def reinstall_fiber(self, name: str) -> None:
+        """P4 可选 reactive：恢复组件，并按依赖序恢复因它而自动卸载的组件。"""
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            asyncio.run(self.areinstall_fiber(name))
+            return
+        raise RuntimeError("已在事件循环内：请改用 await ctx.areinstall_fiber(name)")
+
+    async def areinstall_fiber(self, name: str) -> None:
+        if name not in self._classes:
+            raise AttributeError(name)
+        await self._areload(name, self._last_configs.get(name, {}))
+        pending = list(reversed(self._reactive_unloaded))
+        for dep_name, config in pending:
+            await self._areload(dep_name, config)
+        self._reactive_unloaded.clear()
+
     def fiber(self, name: str) -> Fiber:
         """fiber 控制面视图（未注册抛 AttributeError）。"""
         return Fiber(self, name)
@@ -464,6 +522,7 @@ class Context:
             instance = cls(self, merged)
             self.services[name] = instance
             self._setups.insert(index, instance)
+            self._last_configs[name] = merged
             instance.setup()
             await instance.async_setup()
         except Exception as exc:

@@ -21,13 +21,13 @@
 
 | 项 | 值 |
 |---|---|
-| pytest | **337 passed**（226 基线 + 18 P0 + 37 内核 + 17 SDK + 2 AI 接口 + 15 S1 + 22 P3） |
+| pytest | **355 passed**（226 基线 + 18 P0 + 37 内核 + 17 SDK + 2 AI 接口 + 15 S1 + 22 P3 + 18 P4） |
 | 内核包（P1） | `src/dse_engine/`（DSEngine，零 dse 依赖）；`dse_core.runtime` 为兼容 shim |
 | selfcheck | 6/6 `[ok]`（无头：AST 白名单 / 状态契约 / 图分析 / manifest / 脚本 e2e） |
 | `dse check` | 7 场景 / 3 结局（可达 3），退出码 0 |
 | `dse traverse` | 访问 7 场景 / 9 边 / 3 结局 / 39 条完整路径，1 条预期截断（start 自环） |
 | `dse coverage` | 3 结局全 `[T]`，缺来源 0，退出码 0 |
-| 插件 / CLI | 15 个内置插件 / 17 个 CLI 子命令（P2 `plugin`、P3 `ai` + `explain`） |
+| 插件 / CLI | 15 个内置插件 / 18 个 CLI 子命令（P2 `plugin`、P3 `ai`/`explain`、P4 `inspect`） |
 
 复现命令（仓库根目录执行；`<PYTHON>` 他机按自身解释器替换）：
 
@@ -123,7 +123,17 @@ bash scripts/ci.sh          # 本地完整流水线（含 build + twine check + 
   `dse ai i18n`（增量翻译、保留已译值）、`dse analyze --summary`。
 - `tests/test_ai_p3.py` 22 条；全链路断网无密钥可跑（stub）。
 
-下一步：P4（Cordis 对齐矩阵扩展）或 S2（更多内容模板/端侧骨架），按 ROADMAP 顺序。
+**P4 进展（已完成）**
+- ✅ 对齐矩阵扩展：`CORDIS-RC13-MATRIX.md` 增「P1/P4 引入项 → 代码/测试映射」与
+  「上游升级吸收流程（五步，未走完不得改公开 API）」。
+- ✅ 可选 reactive 装配（`Context(reactive=True)`，默认关闭）：`uninstall_fiber` 先级联卸载
+  依赖者（叶→根）、再卸目标；`reinstall_fiber` 按拓扑序恢复并保留配置。
+- ✅ `dse inspect --json`：实时 fiber 快照机读；`dse doctor --live`：真正装配并显示实时 fiber 态。
+- ✅ 错误定位：YAML 语法错误带 `file:line:column`；插件配置错误带 `dse.yml:<行号>`；
+  开局入口校验（`--entry` / `engine.entry`）附相近候选。
+- `tests/test_p4_alignment.py` 18 条；既有无改动的示例工程仍可启动。
+
+下一步：P5（K3 工程级运行时：多会话/批量热更）按 ROADMAP。
 
 > **回写口径（纠正）**：不是离线造包，也不是恢复 ai-dacao 集成；是**运行时命令接口**——
 > 第三方插件调 provider → 写 `state` → 内容用 `{path}` 插值。schema 随包只读，

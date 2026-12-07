@@ -715,12 +715,50 @@ def _cmd_doctor(args) -> int:
             else:
                 print(f"  {ep['name']:<20} {ep['value']}")
 
+    # P4：实时 fiber 态（--live 才真正装配；默认仍是零副作用静态巡检）
+    if getattr(args, "live", False):
+        from .sdk import create_engine
+
+        try:
+            live_ctx = create_engine(root)
+            try:
+                fibers = live_ctx.inspect()
+            finally:
+                live_ctx.dispose()
+            print("实时 fiber 状态:")
+            for item in fibers:
+                print(f"  {item['name']:<12} {item['state']}")
+        except Exception as exc:  # noqa: BLE001 — 装配失败就是 doctor 的结论
+            problems.append(f"实时装配失败: {type(exc).__name__}: {exc}")
+
     if problems:
         print(f"[doctor] 发现 {len(problems)} 个问题:", file=sys.stderr)
         for p in problems:
             print(p, file=sys.stderr)
         return 1
     print("[doctor] 健康")
+    return 0
+
+
+def _cmd_inspect(args) -> int:
+    """P4：输出实时 fiber 快照（`--json` 机读，供编排/巡检消费）。"""
+    from .sdk import create_engine
+
+    try:
+        ctx = create_engine(args.root)
+    except Exception as exc:  # noqa: BLE001
+        print(f"[inspect] 装配失败: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
+    try:
+        fibers = ctx.inspect()
+    finally:
+        ctx.dispose()
+    if args.json:
+        print(json.dumps({"root": str(Path(args.root)), "fibers": fibers}, ensure_ascii=False, indent=2))
+    else:
+        print(f"fiber 数: {len(fibers)}")
+        for item in fibers:
+            print(f"  {item['name']:<14} {item['state']:<10} inject={','.join(item.get('inject') or [])}")
     return 0
 
 
@@ -1302,6 +1340,8 @@ def main(argv: list[str] | None = None) -> int:
     ):
         p = sub.add_parser(name, help=help_text)
         p.add_argument("--root", default=None, help="工程根目录；缺省当前目录有 dse.yml 则用，否则包内示例")
+        if name == "doctor":
+            p.add_argument("--live", action="store_true", help="真正装配一次并打印实时 fiber 状态")
         p.set_defaults(func=func)
 
     p_new = sub.add_parser("new", help="脚手架生成 YAML 内容包骨架（自动装配插件 + 校验）")
@@ -1352,6 +1392,11 @@ def main(argv: list[str] | None = None) -> int:
     p_explain = sub.add_parser("explain", help="把 check/traverse/coverage 报错翻成人话 + 修复建议")
     p_explain.add_argument("--root", default=None, help="工程根目录")
     p_explain.set_defaults(func=_cmd_explain)
+
+    p_inspect = sub.add_parser("inspect", help="输出实时 fiber 快照（--json 机读）")
+    p_inspect.add_argument("--json", action="store_true", help="输出 JSON")
+    p_inspect.add_argument("--root", default=None, help="工程根目录")
+    p_inspect.set_defaults(func=_cmd_inspect)
 
     p_ai = sub.add_parser("ai", help="AI 工具链：generate / test / i18n")
     ai_sub = p_ai.add_subparsers(dest="ai_action", required=True)

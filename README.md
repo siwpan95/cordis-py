@@ -84,6 +84,8 @@ dse ai generate spec.yml --root .   # PackSpec → 扫描/六门禁 → 合并�
 dse explain                      # 门禁报错翻成人话 + 修复建议
 dse ai test --root .             # 从场景图生成 dse test 脚本骨架
 dse ai i18n --locale en-US --root .  # 增量翻译（stub 断网可跑）
+dse inspect --json               # 实时 fiber 快照（机读，供编排/巡检）
+dse doctor --live                # 真正装配一次并显示实时 fiber 状态
 ```
 
 以上命令全部针对**包内自带 starter 示例**实跑核对过；换用自己的工程时把示例剧本替换为内容包里的真实选项序列。
@@ -236,9 +238,9 @@ dse_core/          # 内容应用层（场景即字典）
 ├── runtime.py     # 兼容 shim：重导出 dse_engine（旧 import 不破，保留 ≥1 大版本）
 ├── sdk.py         # 编程式门面（create_engine / play / inspect_project）
 ├── ai/            # AI 工具链（PackSpec / provider / 六门禁 / explain / 测试 / 翻译）
-├── cli.py         # 命令行 dse（17 子命令）：play / scenes / info / check / packs /
+├── cli.py         # 命令行 dse（18 子命令）：play / scenes / info / check / packs /
                    # saves / doctor / new / plugin / graph / test / export-html /
-                   # analyze / explain / ai / i18n-extract / traverse / coverage
+                   # analyze / explain / inspect / ai / i18n-extract / traverse / coverage
 └── plugins/       # 内核层 scenes/state/console_io/engine
                    # 能力层 combat/trade/diary/dialogue（各接管一种 scene.mode）
                    # 系统层 save/save-migrate/achievements/i18n

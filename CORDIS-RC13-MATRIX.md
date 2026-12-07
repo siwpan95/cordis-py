@@ -71,3 +71,28 @@
 - **有意差异（10 项）**：#1/#2/#4/#7/#8/#9/#10/#11/#13/#16/#24/#25/#26/#27（语义对齐、API 不逐字）。
 - **不适用（4 项）**：#3 `extend`、#5 `intercept`、#15 内部事件、#28 `std:`。
 - 所有"有意差异"在 CONTRACT.md §7 留一行理由；上游升级时按本文重跑，不按 rc 追更。
+
+## 8. P1/P4 引入项的代码与回归映射
+
+| 能力 | 代码位置 | 回归用例 |
+|---|---|---|
+| `ctx.use()`（`plugin()` 兼容别名） | `src/dse_engine/runtime.py` `Context.use` | `test_engine_kernel::test_use_alias_registers` |
+| `waterfall()`（`pipeline` 别名） | 同上 `Context.waterfall` | `test_engine_kernel::test_waterfall_alias_equals_pipeline` |
+| `once()` 监听器 | 同上 `Context.once` | `test_engine_kernel::test_once_listener_fires_once` |
+| 异步 effect / 可等待 disposer | 同上 `Service.effect` / `_run_disposers_async` | `test_async_disposer_awaited_in_adispose` |
+| `adispose()` 与同步 dispose 最佳努力 | 同上 `Context.adispose` / `_dispose_instance_sync` | `test_sync_dispose_best_effort_drains_async_disposer` |
+| `astart()` / `async_setup()` | 同上 `Context.astart` | `test_astart_runs_async_setup` |
+| `fiber.await_()` | 同上 `Fiber.await_` | `test_fiber_await_returns_active` |
+| `fiber.update()` / `restart()` | 同上 `Context._areload` | `test_fiber_update_applies_new_config` / `test_fiber_restart_keeps_active` |
+| 单实例 `dispose_fiber`（不级联） | 同上 `Context.dispose_fiber` | `test_fiber_dispose_single_instance` |
+| 可选 reactive 装配 | 同上 `Context.uninstall_fiber` / `reinstall_fiber` | `test_p4_alignment::test_reactive_*` |
+| `inspect --json` / 实时 fiber 态 | `src/dse_core/cli.py` `_cmd_inspect` / `doctor --live` | `test_p4_alignment::test_inspect_json_*` |
+| YAML / 配置错误定位 | `loader.load_yaml` / `sdk.create_engine` / `assert_entry` | `test_p4_alignment::test_error_location_*` |
+
+## 9. 上游升级吸收流程（锁定版本之外的唯一入口）
+
+1. 取新版 tarball（`npm pack cordis@<version>`），只读 `lib/*.d.ts`，不改本仓代码；
+2. 逐条跑本矩阵：新增项补行，变更项更新「结论 + 理由 + 吸收方式」，删除项标「上游已移除」；
+3. 对每条「P1 引入」项，在 `tests/test_engine_kernel.py` / `test_p4_alignment.py` 补或改回归；
+4. 全量门禁（pytest + 三道内容门 + build + twine + 内核 wheel + 版本核对）全绿；
+5. 更新 `CONTRACT.md` §7 与 `STATUS.md`，写明新锁定版本；未走完这五步不得改 `requires-python` 或内核公开 API。

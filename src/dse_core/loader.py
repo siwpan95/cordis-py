@@ -14,6 +14,7 @@ YAML 内容包结构::
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -64,9 +65,27 @@ class LoadedProject:
 
 
 def load_yaml(path: str | Path) -> dict:
-    """读取 YAML 文件；空文件返回 {}。"""
-    with open(path, encoding="utf-8") as f:
-        return yaml.safe_load(f) or {}
+    """读取 YAML 文件；空文件返回 {}。语法错误带 `file:line:column` 定位。"""
+    path = Path(path)
+    try:
+        with open(path, encoding="utf-8") as f:
+            return yaml.safe_load(f) or {}
+    except yaml.MarkedYAMLError as exc:
+        mark = exc.problem_mark
+        where = f"{path}:{mark.line + 1}:{mark.column + 1}" if mark else str(path)
+        raise ValueError(f"{where}: YAML 语法错误: {exc.problem or exc}") from exc
+
+
+def locate_manifest_entry(manifest_path: str | Path, plugin_id: str) -> int | None:
+    """在 dse.yml 里定位 `- id: <plugin_id>` 的行号（1 起）；找不到返回 None。"""
+    path = Path(manifest_path)
+    if not path.is_file():
+        return None
+    pattern = re.compile(rf"^\s*-\s+id:\s*{re.escape(plugin_id)}\s*$")
+    for line_no, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if pattern.match(line):
+            return line_no
+    return None
 
 
 def read_plugin_config(manifest, plugin_id: str) -> dict:
