@@ -41,7 +41,12 @@ echo "== [5/7] dse coverage（结局覆盖门） =="
 if [ "${SKIP_BUILD:-0}" != "1" ]; then
   echo "== [6/7] build + twine check =="
   "$PYTHON" -m build
-  "$PYTHON" -m twine check dist/*
+  # 只查分发包文件：dist/kernel/ 是内核 wheel 子目录，twine 会把目录当非法分发包
+  "$PYTHON" -m twine check dist/*.whl dist/*.tar.gz
+  if [ "${SKIP_KERNEL:-0}" != "1" ]; then
+    echo "== [6b/7] 内核独立 wheel（DSEngine）+ 100 次启停验证 =="
+    "$PYTHON" scripts/build_kernel_wheel.py
+  fi
 else
   echo "== [6/7] build（SKIP_BUILD=1，跳过） =="
 fi

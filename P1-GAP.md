@@ -103,6 +103,8 @@ OpenAI 兼容端点生成，把结果写进 `state["ai.last"]`，后续场景用
 3. 回写 = **AI 回写内容**；现阶段只读，需要写回通道。
 4. 范围 = **只做 cordis-py**；ai-dacao / peasy-ai 仅作能力参照。
 
-**遗留（不阻塞 P1-a/b，P1-c 前定）**
-- `dse ai generate` 的 CLI 命名与 `PackSpec` 字段集是否一次定完（当前 CONTRACT 附录 A 只是草案）；
-- 是否把 `dse_engine` 作为独立发行物在 P1 就发 PyPI（默认：先同仓双顶层包，发版留到 P1-d 决策）。
+**已决（P1-d，2026-12-07）**
+- 回写接口不做 `dse ai generate` 离线造包；PackSpec 附录保留为 A1 后续，不占 P1 主线。
+- 发行形态：当前保持**单发行物**（dse-core 内含 dse_engine），内核独立 wheel 由
+  `scripts/build_kernel_wheel.py` 按需产出并验证；**正式发 `dse-engine` 留到 0.8.0 发版窗口**，
+  届时 dse-core 改为声明依赖 `dse-engine`（双包 lockstep，见 STATUS §6）。

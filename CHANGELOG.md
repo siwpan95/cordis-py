@@ -1,0 +1,58 @@
+# CHANGELOG
+
+格式参考 Keep a Changelog；版本号随提交入库，发版前与 `git tag` / PyPI 三方核对。
+
+## [Unreleased] — P0 + P1（0.7.0 之后的未发版改动）
+
+### Added
+- **DSEngine 内核包**：`src/dse_engine/`（`Service` / `Context` / `Fiber`，零 dse 依赖）；
+  `dse_core.runtime` 改为兼容 shim（旧 import 不破，保留 ≥1 大版本）。
+- **rc13 语义**：`use()` / `waterfall()` / `once()`；`async_setup()` + `astart()`；
+  `effect()` 支持异步 disposer；`adispose()` 可等待；同步 `dispose()` 最佳努力排空异步清理；
+  `fiber.await_()/update()/restart()/dispose()` 与 `ctx.dispose_fiber()`（单实例，不级联依赖者）。
+- **AI 回写接口**：第三方插件 + `engine/command` + `state` 回写 + `{path}` 插值契约
+  （CONTRACT §9）；`tests/test_ai_interface.py` 钉住。
+- 文档：`STATUS.md` / `ROADMAP.md` / `CONTRACT.md` / `P1-GAP.md` / `CORDIS-RC13-MATRIX.md`。
+- CI：`scripts/ci.sh`、`scripts/check_version.py`、`.workflow/`（Gitee Go）、
+  `scripts/build_kernel_wheel.py`（内核独立 wheel 构建 + 100 次启停验证）。
+
+### Changed
+- 内容包 / 存档目录路径白名单统一到 `loader.resolve_pack_path()`
+  （`--allow-external-packs` / `DSE_ALLOW_EXTERNAL_PACKS=1` 为显式逃生口）。
+- `save` 对 `achievements` 改为软依赖（仅启用 save 的工程可启动）。
+- 同名插件在 `start()` 前显式报错，不再静默覆盖。
+
+### Fixed
+- 表达式 `9**9**9` 类幂运算自伤（节点/深度/字面量/指数/结果五重上限）；
+- `'x'.upper` 等字面量取属性导致条件恒真；
+- `loader.load_project` / `dse saves` 路径越界；
+- `dse play` 残留 `DSE_INPUT`；`Context.dispose()` 不回收无 owner 监听器、不递归子域；
+- 嵌套 `isolate` 的 realm 深度按层级累计（原扁平登记算错）。
+
+### Docs
+- README 与 PLAN 对齐（Node 版归档状态、15 命令清单、starter 真实剧本、旧名清理）；
+  PLAN 归档为历史立项书；license 改 SPDX、补 Python 3.14 classifier。
+
+## [0.7.0] — 2026-11-15
+### Added
+- P12 实战反哺五项：`state.bounds` 数值护栏、`state.fatal` 失败分支、
+  战斗随机源统一走 `engine.rng`、`create_engine(entry=)` 入口隔离、export-html 阅读版只读出口。
+- 226 测试基线。
+
+## [0.6.0] — 2026-10-20
+- P11：`traverse` 动态遍历 + `coverage` 结局覆盖门（207 测试）。
+
+## [0.5.0] — 2026-10-19
+- P8–P10：tunnels / once / visits / emit；变体 / rollback / telemetry；isolate / 批量热更 / i18n-extract。
+
+## [0.4.0] — 2026-10-19
+- P5–P7：effect / fiber / 事件五模式；叙事增强；graph / test / export-html。
+
+## [0.3.0] — 2026-10-18
+- P3+P4：trade / diary / dialogue + sound + hot-reload + `scenes.reload()`。
+
+## [0.2.0] — 2026-10-18
+- P2：save / save-migrate / achievements / i18n + 完整 CLI + 模式守卫。
+
+## [0.1.0] — 2026-10-18
+- P1：最小引擎（runtime + 内核四插件 + 六件套 + CLI 四命令 + 58 测试）。

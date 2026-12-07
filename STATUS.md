@@ -87,7 +87,12 @@ bash scripts/ci.sh          # 本地完整流水线（含 build + twine check + 
 - ✅ P1-c AI 回写接口实证：契约钉在 `tests/test_ai_interface.py`（第三方插件 / `engine/command` /
   `state` 回写 / `{path}` 插值 / 降级）；用 `dict-scene-engine@python` 的真实 `plugins/ai_gen.py`
   （commit `d1a538b`）在 P1 内核上实测：`ai <提示>` 生成并回写、`reroll` 重写、端点不可用仅提示不崩。
-- ⏭ P1-d 收尾与版本决策（是否把 `dse-engine` 独立发 PyPI）。
+- ✅ P1-d 收尾：README 第三方插件/AI 回写作者指南、`CHANGELOG.md`、
+  内核独立 wheel 构建与验证（`scripts/build_kernel_wheel.py`，100 同步 + 20 异步启停零残留）。
+- **版本决策**：当前仍为**单发行物**（`dse-core` 内含 `dse_engine` 两个顶层包），
+  保证 `pip install dse-core` 一步可用；`dse-engine` 独立 wheel 已可产出并验证，
+  **正式发 PyPI 留到 0.8.0 发版窗口**（与 M1 里程碑对齐，届时 dse-core 声明依赖 dse-engine）。
+  本轮不动 PyPI，版本号仍 0.7.0（未发版改动见 CHANGELOG `[Unreleased]`）。
 
 > **回写口径（纠正）**：不是离线造包，也不是恢复 ai-dacao 集成；是**运行时命令接口**——
 > 第三方插件调 provider → 写 `state` → 内容用 `{path}` 插值。schema 随包只读，

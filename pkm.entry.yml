@@ -32,5 +32,9 @@ assets:
     kind: record
     freshness: never
     expires: never
+  - path: CHANGELOG.md
+    kind: record
+    freshness: never
+    expires: never
 knowledge:
   toolkit: none

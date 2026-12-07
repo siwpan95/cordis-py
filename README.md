@@ -273,6 +273,49 @@ class MyPlugin(Service):
 | `achievements` | 事件驱动成就解锁（scene/enter + choice/made），随档持久化 |
 | `i18n` | `@key@` 查表替换（未命中原样保留）、`lang` 命令切换语言 |
 
+## 第三方插件与 AI 回写（作者指南）
+
+插件不需要进引擎安装包：宿主工程里放一个 `.py`，在 `dse.yml` 用 **`模块.类名`** 声明，
+把工程根加进 `PYTHONPATH` 即可（`dse doctor` 会静态核对依赖拓扑）。
+
+```yaml
+# dse.yml 节选
+- id: plugins.ai_gen.AiGenService
+  config: { endpoint: http://127.0.0.1:8010/v1, model: hf-local-4b, max_tokens: 200 }
+```
+
+**为什么 AI 生成走命令而不是新增 `mode`**：`scene.schema.json` 随包发布且只读，
+`mode` 枚举固定为 `normal/battle/trade/diary/dialogue`，自定义字段会被
+`additionalProperties: false` 拒。正确的缝是 `engine/command` + `state`，不改 schema、不改引擎。
+
+```python
+from dse_core.runtime import Service   # 兼容 shim；新插件也可 from dse_engine import Service
+
+
+class AiGen(Service):
+    name = "ai"
+    inject = ("state", "io")
+
+    def setup(self):
+        self.on("engine/command", self._on_command)   # 随 dispose 自动摘除
+
+    def _on_command(self, line, choices):
+        text = (line or "").strip()
+        if not text.startswith("ai "):
+            return None                                # 放行给后续监听器/默认命令
+        reply = call_openai_compatible(text[3:].strip())  # 插件自理 provider（urllib 即可）
+        if not reply:
+            self.ctx.io.print("（AI 端点无响应）")       # 失败降级，不崩主循环
+            return {"type": "noop"}
+        self.ctx.state.set("ai.last", reply)           # 回写：路径由内容作者约定
+        self.ctx.io.print(reply)
+        return {"type": "noop"}
+```
+
+内容侧用 `{ai.last}` 插值读取，`reroll`/`重写` 用上一条提示重生成。
+契约细节见 [CONTRACT.md §9](CONTRACT.md)；回归钉在 `tests/test_ai_interface.py`；
+可直接参考的真实实现：`dict-scene-engine@python` 的 `plugins/ai_gen.py`（commit `d1a538b`）。
+
 ## 与 Node 版的关系
 
 - Node 版已于 2026-12-01 并入 `novel-generator` 作只读历史归档（`dse-js-legacy/`），
@@ -309,6 +352,18 @@ for link in subskill_links(doc):
 
 `tests/test_skilldocs.py`（5 项）钉住 frontmatter 校验、目录名一致、链接解析与越界拒绝。
 约定借鉴自 OpenFilm 的 `SKILL.md` 分层，未复制其代码。
+
+## 开发
+
+```bash
+python -m pip install -e ".[dev]"        # 引擎 + pytest/build/twine
+PYTHONPATH=src python -m pytest -q       # 全量测试（含 dse_engine 内核单测）
+bash scripts/ci.sh                       # 完整门禁：pytest + check/traverse/coverage + build + twine + 版本核对
+python scripts/build_kernel_wheel.py     # 产出并验证 DSEngine 独立 wheel（100 次启停）
+```
+
+源码布局：`src/dse_engine/`（内核，零 dse 依赖）· `src/dse_core/`（内容应用层）·
+`tests/test_engine_kernel.py`（内核独立测试，不 import dse_core）。
 
 ## License
 
