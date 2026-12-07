@@ -365,6 +365,23 @@ provider → scan（禁 import/函数调用/下划线/路径穿越）
 `dse ai test` 用 `shortest_path` 生成每个结局的脚本骨架；`dse ai i18n` 只补译值、保留已有翻译；
 `dse explain` 用确定性规则把报错翻成人话（不依赖模型）。
 
+## 多会话与可观测（P5）
+
+```python
+from dse_engine import Context
+
+ctx = Context(root=".")                      # log_format="json" 可切结构化日志
+session = ctx.isolate("state", events=True)  # 独立服务实例 + 独立事件命名空间
+session.use(StateService, {"initial": {}}).start()
+
+ctx.enable_trace(events=["scene/enter"], sample=0.1)  # 按事件名采样
+```
+
+- 默认 `isolate()` 共享事件总线；`events=True` 才隔离（嵌套子域继承最近的隔离祖先）；
+- 每会话独立服务实例，10 并发会话状态互不串；子域 dispose 后监听器/引用归零；
+- `dse inspect --json` 输出实时 fiber 快照；`dse doctor --live` 显示实时状态；
+- 1000 场景基线：`python scripts/bench_runtime.py --scenes 1000`（CI 内也跑，`SKIP_BENCH=1` 可跳）。
+
 ## 与 Node 版的关系
 
 - Node 版已于 2026-12-01 并入 `novel-generator` 作只读历史归档（`dse-js-legacy/`），

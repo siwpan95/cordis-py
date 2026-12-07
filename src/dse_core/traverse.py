@@ -32,7 +32,9 @@ from dataclasses import dataclass, field
 from .graph import is_ending
 
 #: 单次遍历的步数上限（防御内容里 @loop / 加权随机造成的活锁）
-DEFAULT_MAX_STEPS = 500
+#: 单条路径最大步数。1000 场景的线性工程需要 ≥1000，默认给 5000 以免「误截断」；
+#: 真正的环路由 max_revisit 兜底，不靠步数上限。
+DEFAULT_MAX_STEPS = 5000
 
 #: 单条路径上「同一场景」允许重复进入的次数上限。
 #: 时间循环（@loop）内容正常会重复进入，但必须收敛，否则 DFS 不会终止。
@@ -194,12 +196,18 @@ def traverse(ctx, *, entry: str, max_steps: int = DEFAULT_MAX_STEPS,
             walk(to, path + [to], steps + 1)
             state.restore(snapshot)
 
-    # 遍历从干净初始状态开始，结束后还原，避免污染调用方
+    # 遍历从干净初始状态开始，结束后还原，避免污染调用方。
+    # P5：1000+ 场景的线性工程会超过 Python 默认递归深度，按 max_steps 临时抬高并恢复。
+    import sys
+
+    old_limit = sys.getrecursionlimit()
+    sys.setrecursionlimit(max(old_limit, max_steps + 500))
     state.reset()
     try:
         walk(entry, [entry], 0)
     finally:
         state.restore(base_state)
+        sys.setrecursionlimit(old_limit)
     return trace
 
 

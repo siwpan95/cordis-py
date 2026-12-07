@@ -21,7 +21,7 @@
 
 | 项 | 值 |
 |---|---|
-| pytest | **355 passed**（226 基线 + 18 P0 + 37 内核 + 17 SDK + 2 AI 接口 + 15 S1 + 22 P3 + 18 P4） |
+| pytest | **375 passed**（226 基线 + 18 P0 + 37 内核 + 17 SDK + 2 AI + 15 S1 + 22 P3 + 18 P4 + 20 P5） |
 | 内核包（P1） | `src/dse_engine/`（DSEngine，零 dse 依赖）；`dse_core.runtime` 为兼容 shim |
 | selfcheck | 6/6 `[ok]`（无头：AST 白名单 / 状态契约 / 图分析 / manifest / 脚本 e2e） |
 | `dse check` | 7 场景 / 3 结局（可达 3），退出码 0 |
@@ -133,7 +133,19 @@ bash scripts/ci.sh          # 本地完整流水线（含 build + twine check + 
   开局入口校验（`--entry` / `engine.entry`）附相近候选。
 - `tests/test_p4_alignment.py` 18 条；既有无改动的示例工程仍可启动。
 
-下一步：P5（K3 工程级运行时：多会话/批量热更）按 ROADMAP。
+**P5 进展（已完成）**
+- ✅ 事件命名空间：`isolate(..., events=True)` 独立总线（默认共享，嵌套继承最近隔离祖先）；
+  10 会话并发状态隔离（Counter 10×100 次 + 真实 StateService 5 会话）100% 通过。
+- ✅ GC：无 owner 监听器按域回收；100 次会话启停零残留；子域 dispose 后 weakref 可回收。
+- ✅ 可观测：`log_format="json"`（stderr、stdout 仍只放数据）、`enable_trace(events, sample)`
+  环形缓冲 2000 条、`dse inspect --json` / `doctor --live`。
+- ✅ 性能基线：`scripts/bench_runtime.py`（1000 场景，含装配/check/traverse/dispose），纳入 CI
+  （`SKIP_BENCH=1` 可跳）。
+  〔本机 @SIWPAN 2026-12-07〕装配 0.42s / check 0.83s / traverse 0.61s / dispose <0.01s；
+  visited 1000、truncated 0、errors 0。换机/换版本须现场复跑，不得当通用结论。
+- `tests/test_p5_runtime.py` 20 条；traverse 默认步数上限 500→5000（按 max_steps 临时抬递归上限）。
+
+下一步：P6（A2 运行时 AI 插件，风险最高）按 ROADMAP。
 
 > **回写口径（纠正）**：不是离线造包，也不是恢复 ai-dacao 集成；是**运行时命令接口**——
 > 第三方插件调 provider → 写 `state` → 内容用 `{path}` 插值。schema 随包只读，

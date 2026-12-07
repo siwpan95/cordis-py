@@ -20,6 +20,9 @@
   telemetry-pack / ai-scene），`--list` / `--dry-run`，生成时自动装配所需插件并跑
   check + doctor；`pack.modes` / `requires.plugins` / `requires.state` 声明与 dse.yml
   双向核对（缺装/缺状态字段报错，已装未使用警告）。
+- **工程级运行时（P5）**：`isolate(events=True)` 事件命名空间隔离；10 会话并发状态隔离；
+  JSON 结构化日志；按事件名采样的 `enable_trace`；1000 场景性能基线
+  （`scripts/bench_runtime.py`，纳入 CI）；traverse 默认步数上限 500→5000。
 - **对齐与巡检（P4）**：可选 reactive 装配（依赖消失级联卸载 / 恢复重载，默认关）；
   `dse inspect --json`、`dse doctor --live`；YAML/配置错误定位到 `file:line`；
   开局入口校验附相近候选；矩阵补代码/测试映射与升级吸收流程。

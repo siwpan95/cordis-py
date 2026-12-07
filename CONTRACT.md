@@ -57,7 +57,9 @@ class Context:
     def fiber(self, name: str) -> "Fiber": ...        # fiber 控制面视图（P1 引入）
     def dispose_fiber(self, name: str) -> None: ...   # 单实例提前终止（P1 引入）
 
-    def isolate(self, *service_names: str) -> Context: ...  # 隔离子域；共享事件总线，隔离名单内服务不向上穿透
+    def isolate(self, *service_names: str, events: bool = False) -> Context: ...
+        # 隔离子域；默认共享事件总线，events=True 时独立命名空间（嵌套继承最近隔离祖先）；
+        # 隔离名单内服务不向上穿透
     def on(self, event: str, handler, owner: Service | None = None) -> callable: ...
     def once(self, event: str, handler, owner: Service | None = None) -> callable: ...  # P1 引入
     def emit(self, event: str, *args) -> None: ...      # 观察，无返回值

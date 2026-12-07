@@ -35,8 +35,12 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+import json
+import random
 import sys
 import time
+from collections import deque
+from datetime import datetime, timezone
 from pathlib import Path
 
 __all__ = ["Context", "Fiber", "Service"]
@@ -222,9 +226,20 @@ class Fiber:
 class Context:
     """服务容器 + 配置 + 事件总线。"""
 
-    def __init__(self, root: str | Path, quiet: bool = True, reactive: bool = False):
+    def __init__(self, root: str | Path, quiet: bool = True, reactive: bool = False,
+                 log_format: str = "text"):
         self.root = Path(root)
         self.quiet = quiet
+        # P5：日志格式（text / json）；JSON 走 stderr，stdout 仍只放业务数据
+        self.log_format = "json" if log_format == "json" else "text"
+        # P5：事件命名空间隔离（默认共享总线；isolate(events=True) 显式开启）
+        self._events_isolated = False
+        # P5：事件追踪（默认关闭；enable_trace 可按事件名过滤 + 采样）
+        self._trace_enabled = False
+        self._trace_events: set[str] | None = None
+        self._trace_sample = 1.0
+        self._trace_rng = random.Random(0)
+        self._trace: deque = deque(maxlen=2000)
         # P4 可选特性：依赖消失自动卸载、恢复自动重载。默认关闭，保持一次性装配的确定性。
         self.reactive = bool(reactive)
         self.services: dict[str, Service] = {}
@@ -244,24 +259,35 @@ class Context:
 
     # ------------------------------------------------------------ 隔离域
 
-    def isolate(self, *service_names: str) -> "Context":
+    def isolate(self, *service_names: str, events: bool = False) -> "Context":
         """创建一个服务隔离域（Cordis ``ctx.isolate`` 的 Python 原生对应物）。
 
-        子上下文与父共享事件总线；列出的服务名在子域内独立注册（同名不同实例，
-        互不干扰），未列出的服务沿父链解析。典型用途：测试隔离、多会话并存。
+        - 默认共享父域事件总线；``events=True`` 时该子域拥有独立事件命名空间
+          （父域监听器收不到子域事件，反之亦然），已隔离的父域下新建子域默认继承隔离；
+        - 列出的服务名在子域内独立注册（同名不同实例，互不干扰），未列出的沿父链解析。
         """
-        child = Context(self.root, quiet=self.quiet)
+        child = Context(self.root, quiet=self.quiet, reactive=self.reactive,
+                        log_format=self.log_format)
         child._parent = self
         child._isolated = frozenset(service_names)
+        # 只有显式 events=True 才新开命名空间；嵌套子域默认加入最近的隔离祖先
+        child._events_isolated = bool(events)
+        child._trace_enabled = self._trace_enabled
+        child._trace_events = self._trace_events
+        child._trace_sample = self._trace_sample
         self._children.append(child)  # 层级登记：嵌套 isolate 的 realm 深度与递归 dispose 都依赖它
         return child
 
     @property
     def _bus(self) -> "Context":
-        # 事件总线所在域（隔离域委托到根域）
+        """事件总线所在域：最近的「显式隔离事件」祖先，否则根域。"""
+        if self._events_isolated:
+            return self
         ctx = self
         while ctx._parent is not None:
             ctx = ctx._parent
+            if ctx._events_isolated:
+                return ctx
         return ctx
 
     def _resolve_service(self, name: str):
@@ -657,11 +683,13 @@ class Context:
         return off
 
     def emit(self, event: str, *args) -> None:
+        self._trace_event("emit", event, len(self._bus._listeners.get(event, [])))
         for handler in list(self._bus._listeners.get(event, [])):
             handler(*args)
 
     def parallel(self, event: str, *args) -> list:
         """并行扇出：容错收集全部监听器结果，单个失败 warn 后继续。"""
+        self._trace_event("parallel", event, len(self._bus._listeners.get(event, [])))
         results = []
         for handler in list(self._bus._listeners.get(event, [])):
             try:
@@ -673,6 +701,7 @@ class Context:
 
     def serial(self, event: str, *args) -> list:
         """串行链：按注册序收集结果，任一监听器抛错即停并上抛（中间件语义）。"""
+        self._trace_event("serial", event, len(self._bus._listeners.get(event, [])))
         results = []
         for handler in list(self._bus._listeners.get(event, [])):
             results.append(handler(*args))
@@ -680,6 +709,7 @@ class Context:
 
     def bail(self, event: str, *args):
         """逆注册序，首个非 None/False 返回即停（scene/mode 委托）。"""
+        self._trace_event("bail", event, len(self._bus._listeners.get(event, [])))
         for handler in reversed(self._bus._listeners.get(event, [])):
             result = handler(*args)
             if result is not None and result is not False:
@@ -688,6 +718,7 @@ class Context:
 
     def pipeline(self, event: str, value, *args):
         """顺序变换（text/render）：每个监听器接收当前值并返回新值。"""
+        self._trace_event("pipeline", event, len(self._bus._listeners.get(event, [])))
         for handler in self._bus._listeners.get(event, []):
             value = handler(value, *args)
         return value
@@ -698,16 +729,55 @@ class Context:
 
     def dispatch_command(self, line: str, choices: list):
         """引擎命令分发：逆注册序拦截；返回 None = 无人处理，回落默认命令。"""
+        self._trace_event("command", "engine/command", len(self._bus._listeners.get("engine/command", [])))
         for handler in reversed(self._bus._listeners.get("engine/command", [])):
             result = handler(line, choices)
             if result is not None:
                 return result
         return None
 
+    # ------------------------------------------------------------ 追踪（P5）
+
+    def enable_trace(self, events: list[str] | None = None, sample: float = 1.0) -> None:
+        """开启事件追踪；events 为事件名白名单（None = 全部），sample 为采样率 0..1。"""
+        self._trace_enabled = True
+        self._trace_events = set(events) if events else None
+        self._trace_sample = max(0.0, min(1.0, float(sample)))
+
+    def disable_trace(self) -> None:
+        self._trace_enabled = False
+
+    def trace_records(self) -> list[dict]:
+        return list(self._trace)
+
+    def _trace_event(self, kind: str, event: str, listeners: int = 0) -> None:
+        if not self._trace_enabled:
+            return
+        if self._trace_events is not None and event not in self._trace_events:
+            return
+        if self._trace_sample < 1.0 and self._trace_rng.random() > self._trace_sample:
+            return
+        self._trace.append({
+            "seq": len(self._trace) + 1,
+            "kind": kind,
+            "event": event,
+            "listeners": listeners,
+            "ts": time.time(),
+        })
+
     # ------------------------------------------------------------ 日志
 
     def log(self, level: str, service: str, message: str) -> None:
         if self.quiet and level == "info":
+            return
+        if self.log_format == "json":
+            payload = {
+                "ts": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
+                "level": level,
+                "service": service,
+                "message": message,
+            }
+            print(json.dumps(payload, ensure_ascii=False), file=sys.stderr)
             return
         print(f"[{level}] [{service}] {message}", file=sys.stderr)
 

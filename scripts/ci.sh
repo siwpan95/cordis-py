@@ -47,6 +47,10 @@ if [ "${SKIP_BUILD:-0}" != "1" ]; then
     echo "== [6b/7] 内核独立 wheel（DSEngine）+ 100 次启停验证 =="
     "$PYTHON" scripts/build_kernel_wheel.py
   fi
+  if [ "${SKIP_BENCH:-0}" != "1" ]; then
+    echo "== [6c/7] 1000 场景运行时基线（装配/check/traverse） =="
+    PYTHONPATH=src "$PYTHON" scripts/bench_runtime.py --scenes 1000 --json dist/bench-runtime.json
+  fi
 else
   echo "== [6/7] build（SKIP_BUILD=1，跳过） =="
 fi
