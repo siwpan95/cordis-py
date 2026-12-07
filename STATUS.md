@@ -10,9 +10,11 @@
 
 | 项 | 值 | 性质 |
 |---|---|---|
-| PyPI 发行名 / 导入名 / CLI | `dse-core` / `dse_core` / `dse`（**已发布 0.7.0**；`cordis-py` 是仓名不是包名） | 跨机通用 |
-| 当前版本 | 0.7.0（PyPI latest = `pyproject.toml` = `sdk.__version__` 三处对齐） | 跨机通用（时点：2026-12-07） |
-| v0.7.0 annotated tag | 指向 `49af9ce`（0.7.0 功能定型提交，不含后续文档提交） | 跨机通用（git 对象） |
+| PyPI 发行名 / 导入名 / CLI | `dse-core` / `dse_core` / `dse`（**已发布 1.0.0**；`cordis-py` 是仓名不是包名） | 跨机通用 |
+| 当前版本 | 1.0.0（PyPI latest = `pyproject.toml` = `sdk.__version__` 三处对齐） | 跨机通用（时点：2026-12-07） |
+| v0.7.0 annotated tag | 指向 `49af9ce`（历史版本，保留） | 跨机通用（git 对象） |
+| v1.0.0 annotated tag | 指向 `2cecb92`（1.0.0 首发提交） | 跨机通用（git 对象） |
+| 独立内核包 | `dse-engine 0.1.0` 已首发 PyPI（同源代码；`dse-core` 仍内置 `dse_engine` 保证一步安装） | 跨机通用 |
 | 分支 | `p1-core-engine`（与 origin 同步） | 跨机通用（git 状态） |
 | 许可 / Python | MIT / `>=3.10` | 跨机通用 |
 | 运行时依赖 | PyYAML + jsonschema（dev 另需 pytest / build / twine） | 跨机通用 |
@@ -89,10 +91,9 @@ bash scripts/ci.sh          # 本地完整流水线（含 build + twine check + 
   （commit `d1a538b`）在 P1 内核上实测：`ai <提示>` 生成并回写、`reroll` 重写、端点不可用仅提示不崩。
 - ✅ P1-d 收尾：README 第三方插件/AI 回写作者指南、`CHANGELOG.md`、
   内核独立 wheel 构建与验证（`scripts/build_kernel_wheel.py`，100 同步 + 20 异步启停零残留）。
-- **版本决策**：当前仍为**单发行物**（`dse-core` 内含 `dse_engine` 两个顶层包），
-  保证 `pip install dse-core` 一步可用；`dse-engine` 独立 wheel 已可产出并验证，
-  **正式发 PyPI 留到 0.8.0 发版窗口**（与 M1 里程碑对齐，届时 dse-core 声明依赖 dse-engine）。
-  本轮不动 PyPI，版本号仍 0.7.0（未发版改动见 CHANGELOG `[Unreleased]`）。
+- **版本决策（1.0.0 已执行）**：`dse-core 1.0.0` 仍内含 `dse_engine` 两个顶层包，
+  保证 `pip install dse-core` 一步可用；`dse-engine 0.1.0` 作为独立包同步首发 PyPI
+  （同源代码）。后续版本再评估让 `dse-core` 声明依赖 `dse-engine`、去掉内置副本。
 
 **P2 进展（已完成）**
 - ✅ P2-a 插件 SDK 骨架：`dse plugin new` 脚手架（插件 + 测试 + dse.yml/entry point 片段）；
@@ -166,18 +167,22 @@ bash scripts/ci.sh          # 本地完整流水线（含 build + twine check + 
 - ✅ 四端对照：同一内容包 + 同一脚本，Console / API / SSE / Discord `final_scene` 完全一致。
 - `tests/test_host_p7.py` 20 条。
 
-**P8 进展（代码完成；发版暂停待授权）**
+**P8 进展（已完成并发布 1.0.0）**
 - ✅ `export-html --ai`：默认导出仍是零依赖静态单文件（字节级不加 AI 代码）；
   `--ai` 才追加可选面板，密钥运行时自填、**不内嵌 HTML**、AI 输出**不参与流转**；
   无 key / 端点不可用时降级为静态阅读。
 - ✅ 文档：`docs/AI-GUIDE.md`（三层 AI 与信任边界）、`docs/RELEASING.md`（发版仪式 + 待授权清单）；
   README 命令清单 19 / 架构含 `host/`；pkm 资产补齐；classifier 升 Beta（3.14 已有）。
-- ⏸ **1.0.0 发版待授权**：版本号升级、`v1.0.0` annotated tag、PyPI 上传（dse-core，
-  是否同步发 dse-engine 0.1.0）、Gitee Release —— 见 `docs/RELEASING.md` §5。
+- ✅ **1.0.0 已发布（2026-12-07）**：
+  - PyPI `dse-core 1.0.0`（wheel + sdist）、`dse-engine 0.1.0`（wheel）均已上线；
+  - annotated tag `v1.0.0` 指向 `2cecb92`；Gitee Release：
+    https://gitee.com/siwpan/CORDIS-PY/releases/tag/v1.0.0
+  - 干净 venv 从 PyPI 安装通过：`dse --version` = 1.0.0、示例 check/play 通过；
+    内核包独立安装 100 次启停零残留。
 - 测试 427→444（9 条导出 + 8 条收官一致性）。
 
-**流程状态**：P0 / P1 / S1 / P2 / P3 / P4 / P5 / P6 / P7 / P8 代码与文档全部完成；
-唯一剩余是需授权的发版动作。
+**流程状态**：P0 / P1 / S1 / P2 / P3 / P4 / P5 / P6 / P7 / P8 全部完成；
+1.0.0 已发版（PyPI 双包 + Gitee Release + tag）。
 
 > **回写口径（纠正）**：不是离线造包，也不是恢复 ai-dacao 集成；是**运行时命令接口**——
 > 第三方插件调 provider → 写 `state` → 内容用 `{path}` 插值。schema 随包只读，

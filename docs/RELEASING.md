@@ -1,7 +1,7 @@
 # 发版仪式（1.0 收官）
 
-> 当前状态：代码基线 0.7.0（未发版的 P0–P8 改动见 CHANGELOG `[Unreleased]`）。
-> **1.0.0 发版 / 打 tag / 上传 PyPI 属于需授权动作，未获全哥明确同意前不执行。**
+> 当前状态：**1.0.0 已于 2026-12-07 发布**（PyPI `dse-core` + `dse-engine`，
+> tag `v1.0.0`，Gitee Release）。下次发版重复本文流程；版本号、tag、PyPI 仍属需授权动作。
 
 ## 1. 发版前检查（全部必须绿）
 
@@ -40,9 +40,12 @@ tag 策略：一次发版一个 annotated tag，tag 一旦推送不改不删；�
 - tag 不删；在 CHANGELOG 记录问题与替代版本；
 - 运行时代码回滚用 `git revert`，禁止 `reset --hard` 推远端。
 
-## 5. 待授权清单（当前）
+## 5. 1.0.0 发布记录（2026-12-07，已完成）
 
-- [ ] 1.0.0 版本号升级提交
-- [ ] `v1.0.0` annotated tag 创建与推送
-- [ ] PyPI 上传（dse-core，及是否同步发 dse-engine 0.1.0）
-- [ ] Gitee Release 发布
+- [x] 1.0.0 版本号升级提交（`2cecb92`）
+- [x] `v1.0.0` annotated tag 创建与推送
+- [x] PyPI 上传：`dse-core 1.0.0`（wheel + sdist）、`dse-engine 0.1.0`（wheel）
+- [x] Gitee Release：https://gitee.com/siwpan/CORDIS-PY/releases/tag/v1.0.0
+- [x] 干净 venv 从 PyPI 安装复验（示例 check/play；内核 100 启停）
+
+下次发版前把本节改成新的待授权清单。

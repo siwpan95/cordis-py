@@ -22,6 +22,8 @@
 **PyPI 上的 `dse-core` 就是本仓**，见 `pyproject.toml` 的 `name`。）
 
 > **版本已对齐（2026-12-07）**：`pyproject.toml` = `dse_core.__version__` = **1.0.0**（P0–P8 首发）。
+> PyPI: https://pypi.org/project/dse-core/1.0.0/ ·
+> Gitee Release: https://gitee.com/siwpan/CORDIS-PY/releases/tag/v1.0.0
 > 历史漂移与补发版过程见 [PLAN.md §7.4](PLAN.md)；发版前用 `importlib.metadata.version("dse-core")` 与 PyPI JSON API 双向核对。
 > 当前开发状态 / 质量门 / 已知边界见 [STATUS.md](STATUS.md)；后续三主线路线见 [ROADMAP.md](ROADMAP.md)。
 
