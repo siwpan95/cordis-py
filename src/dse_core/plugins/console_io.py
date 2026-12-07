@@ -54,6 +54,11 @@ class ConsoleIO(Service):
         except EOFError:
             return "quit"
 
+    def stream(self, text: str) -> None:
+        """流式输出契约（P6）：默认按行落屏；P7 可替换为真正的增量流。"""
+        for line in str(text).splitlines() or [""]:
+            self.print(line)
+
     def wake(self, text: str = "") -> None:
         """注入一条虚拟输入（热重载等场景用来打断等待、触发重渲染）。"""
         if self.scripted is None:

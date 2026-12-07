@@ -23,6 +23,8 @@ from __future__ import annotations
 import json
 import re
 
+from .modes import mode_block_key
+
 
 def py_expr_to_js(expr: str) -> str:
     """把引擎的 Python 条件表达式翻译成 JS 等价式（白名单语法的子集直译）。"""
@@ -43,6 +45,7 @@ _MODE_EXIT_FIELDS: dict[str, tuple[tuple[str, str], ...]] = {
     "trade": (("onEnd", "交易结束"),),
     "dialogue": (("onEnd", "谈话结束"),),
     "diary": (("onExit", "合上日记"),),
+    "ai-dialogue": (("onEnd", "结束对话"), ("fallback", "AI 兜底")),
 }
 
 
@@ -60,7 +63,7 @@ def mode_reading_exits(scenes: dict) -> dict[str, list[dict]]:
         if mode == "normal":
             continue
         exits: list[dict] = []
-        cfg = scene.get(mode) or {}
+        cfg = scene.get(mode_block_key(mode)) or {}
         if isinstance(cfg, dict):
             for key, label in _MODE_EXIT_FIELDS.get(mode, ()):
                 target = cfg.get(key)

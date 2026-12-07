@@ -4,7 +4,7 @@ from dse_core import modes
 
 
 def test_builtin_modes():
-    assert modes.mode_names() == ["normal", "battle", "trade", "diary", "dialogue"]
+    assert modes.mode_names() == ["normal", "battle", "trade", "diary", "dialogue", "ai-dialogue"]
 
 
 def test_mode_edges():

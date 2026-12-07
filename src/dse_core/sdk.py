@@ -22,6 +22,7 @@ from pathlib import Path
 from . import graph, loader, manifest, modes
 from .loader import load_project
 from .plugins.achievements import AchievementsService
+from .plugins.ai_narrator import AiNarratorService
 from .plugins.combat import CombatService
 from .plugins.console_io import ConsoleIO
 from .plugins.dialogue import DialogueService
@@ -81,6 +82,7 @@ _BUILTIN_PLUGINS = {
     "sound": SoundService,
     "hot-reload": HotReloadService,
     "telemetry": TelemetryService,
+    "ai-narrator": AiNarratorService,
 }
 
 

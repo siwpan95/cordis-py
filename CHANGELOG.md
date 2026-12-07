@@ -20,6 +20,9 @@
   telemetry-pack / ai-scene），`--list` / `--dry-run`，生成时自动装配所需插件并跑
   check + doctor；`pack.modes` / `requires.plugins` / `requires.state` 声明与 dse.yml
   双向核对（缺装/缺状态字段报错，已装未使用警告）。
+- **运行时 AI 插件（P6）**：`ai-narrator` 接管 `mode: ai-dialogue`；`AiDialogue` schema
+  （fallback 必填）；AI 只产文本、流转走静态边；预算/超时/失败自动降级 + `ai/fallback`；
+  缓存 + seed 可复现；PII 清洗；IO `stream()` 契约；`ai.last` / `ai.summary` 回写。
 - **工程级运行时（P5）**：`isolate(events=True)` 事件命名空间隔离；10 会话并发状态隔离；
   JSON 结构化日志；按事件名采样的 `enable_trace`；1000 场景性能基线
   （`scripts/bench_runtime.py`，纳入 CI）；traverse 默认步数上限 500→5000。

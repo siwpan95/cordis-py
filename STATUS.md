@@ -21,13 +21,13 @@
 
 | 项 | 值 |
 |---|---|
-| pytest | **375 passed**（226 基线 + 18 P0 + 37 内核 + 17 SDK + 2 AI + 15 S1 + 22 P3 + 18 P4 + 20 P5） |
+| pytest | **407 passed**（226 基线 + 18 P0 + 37 内核 + 17 SDK + 2 AI + 15 S1 + 22 P3 + 18 P4 + 20 P5 + 32 P6） |
 | 内核包（P1） | `src/dse_engine/`（DSEngine，零 dse 依赖）；`dse_core.runtime` 为兼容 shim |
 | selfcheck | 6/6 `[ok]`（无头：AST 白名单 / 状态契约 / 图分析 / manifest / 脚本 e2e） |
 | `dse check` | 7 场景 / 3 结局（可达 3），退出码 0 |
 | `dse traverse` | 访问 7 场景 / 9 边 / 3 结局 / 39 条完整路径，1 条预期截断（start 自环） |
 | `dse coverage` | 3 结局全 `[T]`，缺来源 0，退出码 0 |
-| 插件 / CLI | 15 个内置插件 / 18 个 CLI 子命令（P2 `plugin`、P3 `ai`/`explain`、P4 `inspect`） |
+| 插件 / CLI | 16 个内置插件（P6 `ai-narrator`）/ 18 个 CLI 子命令 |
 
 复现命令（仓库根目录执行；`<PYTHON>` 他机按自身解释器替换）：
 
@@ -145,7 +145,18 @@ bash scripts/ci.sh          # 本地完整流水线（含 build + twine check + 
   visited 1000、truncated 0、errors 0。换机/换版本须现场复跑，不得当通用结论。
 - `tests/test_p5_runtime.py` 20 条；traverse 默认步数上限 500→5000（按 max_steps 临时抬递归上限）。
 
-下一步：P6（A2 运行时 AI 插件，风险最高）按 ROADMAP。
+**P6 进展（已完成）**
+- ✅ `ai-narrator` 内置插件接管 `mode: ai-dialogue`；schema 新增 `AiDialogue`
+  （`fallback` 必填，`onEnd`/`maxTurns`/`stateKey` 可选）；模式表补 `block: aiDialogue` 映射。
+- ✅ **AI 只产文本，不产 goto**：`onEnd` / `fallback` 两条静态边参与 check/traverse/coverage；
+  traverse 对 AI 模式沿用「静态出边 + 不结算插件」口径。
+- ✅ provider 注册走 `self.effect`（卸载即撤销 provider/缓存）；stub / OpenAI 兼容；
+  预算 / 超时 / 失败 / 空响应 → `ai/fallback` 事件 + 静态兜底场景；
+  缓存 + seed 可复现；PII（手机/邮箱/身份证）provider 层清洗；IO `stream()` 契约。
+- ✅ 对话结果写 `ai.last`，最近 6 行写 `ai.summary`（随档）。
+- `tests/test_ai_narrator.py` 32 条；用真实引擎实测正常对话与端点故障降级。
+
+下一步：P7（S3 宿主与端侧骨架）按 ROADMAP。
 
 > **回写口径（纠正）**：不是离线造包，也不是恢复 ai-dacao 集成；是**运行时命令接口**——
 > 第三方插件调 provider → 写 `state` → 内容用 `{path}` 插值。schema 随包只读，

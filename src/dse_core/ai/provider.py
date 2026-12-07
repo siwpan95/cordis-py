@@ -8,10 +8,25 @@ from __future__ import annotations
 
 import json
 import os
+import random
+import re
 import urllib.error
 import urllib.request
 
 from .stub import build_pack
+
+_PII_PATTERNS = [
+    (re.compile(r"\b1[3-9]\d{9}\b"), "[手机号]"),
+    (re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), "[邮箱]"),
+    (re.compile(r"\b\d{17}[\dXx]\b"), "[身份证]"),
+]
+
+
+def sanitize(text: str) -> str:
+    """PII 统一清洗：手机号 / 邮箱 / 身份证。provider 层统一做，调用方不必各自实现。"""
+    for pattern, replacement in _PII_PATTERNS:
+        text = pattern.sub(replacement, text)
+    return text
 
 
 class ProviderError(RuntimeError):
@@ -61,6 +76,26 @@ class StubProvider(Provider):
 
     def translate(self, mapping: dict[str, str], locale: str) -> dict[str, str]:
         return {key: f"[{locale}] {value}" for key, value in mapping.items()}
+
+
+class StubNarrativeProvider(Provider):
+    """离线叙事 provider：同一 seed + 同一 prompt 永远同一段文本（流转与缓存测试用）。"""
+
+    name = "stub"
+
+    def __init__(self, seed: int = 42):
+        self.seed = seed
+        self.calls = 0
+
+    def complete(self, system: str, user: str) -> str:
+        self.calls += 1
+        rng = random.Random(f"{self.seed}:{user}")
+        openings = [
+            "雾在脚边慢慢合拢。",
+            "远处有什么东西轻轻响了一下。",
+            "火光晃了晃，墙上的影子多出一道。",
+        ]
+        return f"{rng.choice(openings)}（离线叙事 seed={self.seed}，第 {self.calls} 次）"
 
 
 class OpenAICompatProvider(Provider):

@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from .modes import is_special_goto, mode_edges, resolve_goto
+from .modes import is_special_goto, mode_block_key, mode_edges, resolve_goto
 
 
 def is_ending(scene) -> bool:
@@ -43,7 +43,8 @@ def edges_of(scene_id: str, scene) -> list[dict]:
                 continue  # @restart 不参与可达
             out.append({"from": scene_id, "to": target, "kind": "choice", "raw": raw})
     mode = (scene or {}).get("mode") or "normal"
-    block = (scene or {}).get(mode) or {}
+    block_key = mode_block_key(mode)
+    block = (scene or {}).get(block_key) or {}
     for key in mode_edges(mode):
         target = block.get(key)
         if target is not None:

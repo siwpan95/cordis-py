@@ -209,6 +209,20 @@ AI 回写的正确缝是 **`engine/command` + `state`**，不是新增 `mode`、
 5. **不做**：内置 AI 插件形态、新增 mode、schema 扩展。参考实现见
    `dict-scene-engine@python` 的 `plugins/ai_gen.py`（commit `d1a538b`）。
 
+### 运行时内置 AI 叙事（P6，`ai-narrator`）
+
+与 §9 的第三方命令式接口并存，二者不冲突：§9 是「内容作者自己造插件」，
+本节是「引擎自带一个参考实现」，同样遵守"AI 只产文本"。
+
+- 场景契约：`mode: ai-dialogue` + `aiDialogue: {fallback(必填), onEnd, maxTurns, prompt, stateKey}`；
+- **流转只看静态边**：`onEnd` / `fallback` 参与 `check` / `traverse` / `coverage`；
+  AI 不可用时走 fallback，覆盖率不失效；
+- provider 注册走 `self.effect`：卸载插件即撤销 provider / 缓存；
+- 预算（`budget`）/ 超时 / 失败 / 空响应 → 广播 `ai/fallback` 并跳静态兜底；
+- 响应缓存 + `seed`：同剧本同 seed 流转可复现（文本可因 provider 不同而不同）；
+- PII（手机/邮箱/身份证）在 provider 层统一清洗；key 只读 `DSE_AI_API_KEY`；
+- 流式输出走 IO 的 `stream()`（P6 定义接口，P7 补真流式）；旧 IO 无 `stream` 时按行打印。
+
 ## 附录 A：PackSpec 契约（P3 已实现）
 
 离线 AI 生成内容包（`dse ai generate`）的中间表示，只描述**要什么**，不描述怎么走。

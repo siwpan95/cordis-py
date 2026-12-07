@@ -135,7 +135,7 @@ def test_manifest_declaration_types():
     assert any("requires.plugins" in p for p in validate_manifest(
         {"id": "x", "requires": {"plugins": "combat"}}
     ))
-    assert any("未注册的模式" in p for p in validate_manifest({"id": "x", "modes": ["ai-dialogue"]}))
+    assert any("未注册的模式" in p for p in validate_manifest({"id": "x", "modes": ["unknown-mode"]}))
 
 
 def test_traverse_simulates_onenter(tmp_path, capsys):

@@ -115,6 +115,19 @@
         "topics": { "type": "array", "items": { "$ref": "#/definitions/Topic" } }
       }
     },
+    "AiDialogue": {
+      "type": "object",
+      "description": "mode: 'ai-dialogue' 的运行时 AI 叙事配置（由 ai-narrator 插件接管）",
+      "required": ["fallback"],
+      "additionalProperties": false,
+      "properties": {
+        "prompt": { "type": "string", "description": "给模型的场景提示（可插值）" },
+        "fallback": { "type": "string", "description": "provider 失败/超时/超预算时的静态兜底场景（必须存在）" },
+        "onEnd": { "type": "string", "description": "对话结束后的静态去向；缺省 = fallback" },
+        "maxTurns": { "type": "integer", "minimum": 1, "maximum": 20, "description": "最多对话轮数（缺省 3）" },
+        "stateKey": { "type": "string", "description": "AI 文本回写路径（缺省 ai.last）" }
+      }
+    },
     "Scene": {
       "type": "object",
       "required": ["text"],
@@ -152,7 +165,7 @@
         "mode": {
           "type": "string",
           "description": "normal = 引擎渲染选项并判定结局；其他模式由能力插件接管",
-          "enum": ["normal", "battle", "trade", "diary", "dialogue"],
+          "enum": ["normal", "battle", "trade", "diary", "dialogue", "ai-dialogue"],
           "default": "normal"
         },
         "choices": {
@@ -163,7 +176,8 @@
         "battle": { "$ref": "#/definitions/Battle" },
         "trade": { "$ref": "#/definitions/Trade" },
         "diary": { "$ref": "#/definitions/Diary" },
-        "dialogue": { "$ref": "#/definitions/Dialogue" }
+        "dialogue": { "$ref": "#/definitions/Dialogue" },
+        "aiDialogue": { "$ref": "#/definitions/AiDialogue" }
       }
     },
     "PackManifest": {

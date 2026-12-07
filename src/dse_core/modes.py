@@ -35,6 +35,10 @@ _MODE_REGISTRY: dict[str, dict] = {
     "trade": {"edges": ["onEnd"], "plugin": "trade", "desc": "经营/买卖（天数循环 + 行情）"},
     "diary": {"edges": ["onExit"], "plugin": "diary", "desc": "日记回溯（只读重读已走过的篇目）"},
     "dialogue": {"edges": ["onEnd"], "plugin": "dialogue", "desc": "对话/谈判（话题询问 + 注意点预算）"},
+    # P6：运行时 AI 叙事。AI 只产文本；流转仍由 onEnd / fallback 两条静态边决定。
+    "ai-dialogue": {"edges": ["onEnd", "fallback"], "plugin": "ai-narrator",
+                    "block": "aiDialogue",
+                    "desc": "运行时 AI 叙事（只产文本，不产 goto）"},
 }
 
 
@@ -54,6 +58,11 @@ def register_mode(mode: str, spec: dict | None = None) -> dict:
 def mode_edges(mode) -> list[str]:
     """模式的流转边字段名（未注册模式返回空数组）。"""
     return list(_MODE_REGISTRY.get(mode, {}).get("edges", []))
+
+
+def mode_block_key(mode) -> str:
+    """场景里承载该模式配置的键名（缺省同 mode；ai-dialogue 用 aiDialogue）。"""
+    return str(_MODE_REGISTRY.get(mode, {}).get("block") or mode)
 
 
 def is_known_mode(mode) -> bool:

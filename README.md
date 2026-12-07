@@ -365,6 +365,37 @@ provider → scan（禁 import/函数调用/下划线/路径穿越）
 `dse ai test` 用 `shortest_path` 生成每个结局的脚本骨架；`dse ai i18n` 只补译值、保留已有翻译；
 `dse explain` 用确定性规则把报错翻成人话（不依赖模型）。
 
+## 运行时 AI 叙事（P6：`mode: ai-dialogue`）
+
+```yaml
+# 场景：AI 只产文本，流转仍由 onEnd / fallback 两条静态边决定
+talk:
+  mode: ai-dialogue
+  text: 雾里有人说话。
+  aiDialogue:
+    prompt: 玩家在雾夜听到有人低语。
+    fallback: fog-end       # provider 失败/超时/超预算 → 静态兜底
+    onEnd: hall             # 对话结束（或输入 quit）→ 静态去向
+    maxTurns: 3
+    stateKey: ai.last
+```
+
+```yaml
+# dse.yml：provider / 模型 / 预算；key 只读 DSE_AI_API_KEY
+- id: ai-narrator
+  config:
+    provider: stub          # stub / openai / local / auto
+    model: hf-local-4b
+    budget: 20000           # 单局 token 上限
+    timeout: 90
+    seed: 42
+    cache: true
+```
+
+- 卸载插件自动撤销 provider/缓存（`self.effect`）；`ai/fallback` 事件可被音效/UI 订阅；
+- `ai.last` 存最近一段，`ai.summary` 存最近 6 行；PII 在 provider 层统一清洗；
+- `dse check / traverse / coverage` 按静态边校验，AI 不可用时全部结局仍可覆盖。
+
 ## 多会话与可观测（P5）
 
 ```python
