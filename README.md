@@ -230,9 +230,9 @@ dse_core/          # 内容应用层（场景即字典）
 ├── safety.py      # 条件表达式 AST 白名单求值
 ├── runtime.py     # 兼容 shim：重导出 dse_engine（旧 import 不破，保留 ≥1 大版本）
 ├── sdk.py         # 编程式门面（create_engine / play / inspect_project）
-├── cli.py         # 命令行 dse（15 子命令）：play / scenes / info / check / packs /
-                   # saves / doctor / new / graph / test / export-html / analyze /
-                   # i18n-extract / traverse / coverage
+├── cli.py         # 命令行 dse（16 子命令）：play / scenes / info / check / packs /
+                   # saves / doctor / new / plugin / graph / test / export-html /
+                   # analyze / i18n-extract / traverse / coverage
 └── plugins/       # 内核层 scenes/state/console_io/engine
                    # 能力层 combat/trade/diary/dialogue（各接管一种 scene.mode）
                    # 系统层 save/save-migrate/achievements/i18n
@@ -315,6 +315,20 @@ class AiGen(Service):
 内容侧用 `{ai.last}` 插值读取，`reroll`/`重写` 用上一条提示重生成。
 契约细节见 [CONTRACT.md §9](CONTRACT.md)；回归钉在 `tests/test_ai_interface.py`；
 可直接参考的真实实现：`dict-scene-engine@python` 的 `plugins/ai_gen.py`（commit `d1a538b`）。
+
+### 脚手架与发行（P2）
+
+```bash
+dse plugin new my-ai --root ./my-game     # 生成 plugins/my_ai.py + tests/test_my_ai.py + 片段
+```
+
+- **本地加载**：`dse.yml` 写 `- id: plugins.my_ai.MyAiService`，工程根进 `PYTHONPATH`；
+- **打包发行**：在 `pyproject.toml` 声明 entry point，装包即可被发现（`dse doctor` 列出，加载失败记为问题不静默）：
+
+```toml
+[project.entry-points."dse_core.plugins"]
+my-ai = "plugins.my_ai:MyAiService"
+```
 
 ## 与 Node 版的关系
 

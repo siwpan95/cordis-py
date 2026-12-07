@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import importlib
+from importlib import metadata
 from pathlib import Path
 
 from . import graph, loader, manifest, modes
@@ -41,9 +42,11 @@ __version__ = "0.7.0"
 
 __all__ = [
     "__version__",
+    "ENTRY_GROUP",
     "analyze",
     "create_engine",
     "inspect_project",
+    "list_entry_point_plugins",
     "load_dict",
     "load_packs",
     "load_project",
@@ -86,9 +89,45 @@ def engine_root() -> Path:
     return Path(__file__).resolve().parent / "example"
 
 
+ENTRY_GROUP = "dse_core.plugins"  # 第三方插件发行物的 entry point 组（P2）
+
+
+def _entry_point_map() -> dict[str, object]:
+    """当前环境已安装的 entry point 插件（name → EntryPoint）。
+
+    `importlib.metadata` 在 3.10 前后返回类型不同：统一用 select()（有则用），
+    否则回落 dict 取法；任何异常都按"没有 entry point"处理，不影响内置插件。
+    """
+    try:
+        eps = metadata.entry_points()
+        selected = eps.select(group=ENTRY_GROUP) if hasattr(eps, "select") else eps.get(ENTRY_GROUP, [])
+        return {ep.name: ep for ep in selected}
+    except Exception:  # noqa: BLE001 — 元数据损坏不应拖垮引擎装配
+        return {}
+
+
+def list_entry_point_plugins() -> list[dict]:
+    """已安装的 entry point 插件清单（doctor / 文档用，含加载失败信息）。"""
+    result = []
+    for name, ep in sorted(_entry_point_map().items()):
+        entry = {"name": name, "value": getattr(ep, "value", "")}
+        try:
+            ep.load()
+        except Exception as exc:  # noqa: BLE001
+            entry["error"] = f"{type(exc).__name__}: {exc}"
+        result.append(entry)
+    return result
+
+
 def _resolve_plugin(name: str) -> type[Service]:
     if name in _BUILTIN_PLUGINS:
         return _BUILTIN_PLUGINS[name]
+    entry_points = _entry_point_map()
+    if name in entry_points:
+        cls = entry_points[name].load()
+        if not (isinstance(cls, type) and issubclass(cls, Service)):
+            raise TypeError(f"entry point 插件 {name} 不是 Service 的子类")
+        return cls
     if "." in name:
         module_path, _, cls_name = name.rpartition(".")
         module = importlib.import_module(module_path)
@@ -96,7 +135,10 @@ def _resolve_plugin(name: str) -> type[Service]:
         if not (isinstance(cls, type) and issubclass(cls, Service)):
             raise TypeError(f"{name} 不是 dse_core.runtime.Service 的子类")
         return cls
-    raise ValueError(f"未知插件: {name}（内置: {sorted(_BUILTIN_PLUGINS)}；第三方用「模块.类名」形式）")
+    raise ValueError(
+        f"未知插件: {name}（内置: {sorted(_BUILTIN_PLUGINS)}；"
+        f"第三方用「模块.类名」或 entry point 组 {ENTRY_GROUP}）"
+    )
 
 
 def create_engine(root: str | Path | None = None, *, entry: str | None = None,

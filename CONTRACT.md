@@ -165,7 +165,7 @@ JSON Schema 最小实用子集，零依赖：
 
 - 0.x 内 `from dse_core.runtime import Context, Service` 与 `from dse_core import ...` 不回退；
   抽包后 `dse_core.runtime` 保留兼容 shim **至少一个大版本**。
-- 15 个 CLI 子命令语义不回退；破坏性变更只放 1.0 且附迁移脚本。
+- 既有 15 个 CLI 子命令语义不回退（`plugin` 为 P2 新增）；破坏性变更只放 1.0 且附迁移脚本。
 - `dse.yml` 现有工程不改一行仍能启动（P4 验收门）。
 
 ## 9. AI 回写接口（第三方插件路径，P1 实证）〔已实现〕

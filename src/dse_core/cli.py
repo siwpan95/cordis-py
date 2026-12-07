@@ -1,5 +1,6 @@
-"""命令行 dse —— 15 个子命令：play / scenes / info / check / packs / saves /
-doctor / new / graph / test / export-html / analyze / i18n-extract / traverse / coverage。
+"""命令行 dse —— 16 个子命令：play / scenes / info / check / packs / saves /
+doctor / new / plugin / graph / test / export-html / analyze / i18n-extract /
+traverse / coverage。
 
 移植自 dse-core(Node) cli.js。约定：stdout 只放结果，诊断走 stderr；
 check / traverse / coverage 发现问题退出码 1。
@@ -175,6 +176,55 @@ scenes:
 }
 
 _ID_RE = re.compile(r"^[a-z][a-z0-9_-]*$")
+
+# ------------------------------------------------------------ 插件脚手架（dse plugin new）
+
+_PLUGIN_TEMPLATE = '''"""第三方插件 {name} —— 由 `dse plugin new` 生成（{date}）。
+
+加载方式（二选一）：
+1. dse.yml 写 `- id: plugins.{module}.{cls}`，工程根加入 PYTHONPATH；
+2. 打包发行时在 pyproject 声明 entry point（组 `dse_core.plugins`）。
+
+契约：注册即可逆副作用（监听器/定时器/外部连接）一律包进 self.effect 或 self.on。
+"""
+
+from dse_engine import Service
+
+
+class {cls}(Service):
+    name = "{name}"
+    inject = ("state", "io")          # 按需调整依赖
+    config_schema = {{                 # 拼写错误在 ctx.start() 前响亮报错
+        "properties": {{
+            "greeting": {{"type": "str", "default": "你好"}},
+        }}
+    }}
+
+    def setup(self) -> None:
+        self.on("scene/enter", self._on_scene_enter)
+
+    def _on_scene_enter(self, scene_id, scene) -> None:
+        # 例：按场景追加一行提示；写回 state 由内容作者约定路径
+        # self.ctx.state.set("plugin.last", scene_id)
+        pass
+'''
+
+_PLUGIN_TEST_TEMPLATE = '''"""插件 {name} 的最小测试（由 `dse plugin new` 生成）。
+
+运行：PYTHONPATH="<工程根>:<引擎 src>" pytest tests/test_{module}.py -q
+"""
+
+from dse_engine import Context
+from plugins.{module} import {cls}
+
+
+def test_{module}_loads():
+    ctx = Context(root=".")
+    ctx.use({cls}, {{}})
+    ctx.start()
+    assert ctx.fiber("{name}").state == "ACTIVE"
+    ctx.dispose()
+'''
 
 
 def _print_banner() -> None:
@@ -392,6 +442,18 @@ def _cmd_doctor(args) -> int:
     if ordered:
         print(f"插件启动顺序（拓扑序）: {' → '.join(ordered)}")
 
+    # entry point 插件发现（P2）：发现不执行；加载失败记为问题，不静默
+    from .sdk import list_entry_point_plugins
+
+    eps = list_entry_point_plugins()
+    if eps:
+        print(f"entry point 插件（组 dse_core.plugins）: {len(eps)}")
+        for ep in eps:
+            if ep.get("error"):
+                problems.append(f"entry point 插件 {ep['name']} 加载失败: {ep['error']}")
+            else:
+                print(f"  {ep['name']:<20} {ep['value']}")
+
     if problems:
         print(f"[doctor] 发现 {len(problems)} 个问题:", file=sys.stderr)
         for p in problems:
@@ -444,6 +506,47 @@ def _cmd_new(args) -> int:
             print(f"未找到 scenes.packs 锚点，请手动在 {manifest_path} 添加: - {rel_entry}")
     else:
         print(f"工程无 dse.yml，请手动创建并添加 packs: - {rel_entry}")
+    return 0
+
+
+def _cmd_plugin_new(args) -> int:
+    """生成第三方插件骨架：模块 + 测试 + dse.yml / entry point 片段（P2 SDK）。"""
+    from datetime import date
+
+    name = args.name.strip()
+    if not _ID_RE.match(name):
+        print(f"[plugin] 插件名非法: {name}（小写字母开头，仅 a-z 0-9 _ -）", file=sys.stderr)
+        return 1
+    root = Path(args.root)
+    module = name.replace("-", "_")
+    cls = "".join(part.capitalize() for part in re.split(r"[-_]", name)) + "Service"
+    plugins_dir = root / "plugins"
+    tests_dir = root / "tests"
+    plugins_dir.mkdir(parents=True, exist_ok=True)
+    init_py = plugins_dir / "__init__.py"
+    if not init_py.exists():
+        init_py.write_text("", encoding="utf-8")
+    target = plugins_dir / f"{module}.py"
+    if target.exists():
+        print(f"[plugin] 文件已存在: {target}", file=sys.stderr)
+        return 1
+    target.write_text(
+        _PLUGIN_TEMPLATE.format(name=name, cls=cls, module=module, date=date.today().isoformat()),
+        encoding="utf-8",
+    )
+    test_target = tests_dir / f"test_{module}.py"
+    if not test_target.exists():
+        tests_dir.mkdir(parents=True, exist_ok=True)
+        test_target.write_text(
+            _PLUGIN_TEST_TEMPLATE.format(name=name, cls=cls, module=module), encoding="utf-8"
+        )
+    print(f"已生成插件: {target}")
+    print(f"已生成测试: {test_target}")
+    print("\ndse.yml 片段（PYTHONPATH 需包含工程根）:")
+    print(f"- id: plugins.{module}.{cls}")
+    print('\n打包发行时的 entry point 声明（pyproject.toml）:')
+    print('[project.entry-points."dse_core.plugins"]')
+    print(f'{name} = "plugins.{module}:{cls}"')
     return 0
 
 
@@ -778,6 +881,13 @@ def main(argv: list[str] | None = None) -> int:
     p_new.add_argument("--title", help="展示名（缺省同包名）")
     p_new.add_argument("--root", default=None, help="工程根目录；缺省当前目录有 dse.yml 则用，否则包内示例")
     p_new.set_defaults(func=_cmd_new)
+
+    p_plugin = sub.add_parser("plugin", help="插件 SDK：生成第三方插件骨架")
+    plugin_sub = p_plugin.add_subparsers(dest="plugin_action", required=True)
+    p_pn = plugin_sub.add_parser("new", help="生成插件模块 + 测试 + dse.yml / entry point 片段")
+    p_pn.add_argument("name", help="插件名（小写字母开头，仅 a-z 0-9 _ -）")
+    p_pn.add_argument("--root", required=True, help="工程根目录（必填，避免写进安装包示例）")
+    p_pn.set_defaults(func=_cmd_plugin_new)
 
     p_graph = sub.add_parser("graph", help="导出场景图（DOT / Mermaid）")
     p_graph.add_argument("--format", choices=["dot", "mermaid"], default="mermaid", help="导出格式（缺省 mermaid）")

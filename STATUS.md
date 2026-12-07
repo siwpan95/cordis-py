@@ -21,13 +21,13 @@
 
 | 项 | 值 |
 |---|---|
-| pytest | **281 passed**（226 历史基线 + 18 条 P0 加固 + 37 条内核独立测试） |
+| pytest | **291 passed**（226 历史基线 + 18 条 P0 加固 + 37 条内核独立 + 8 条插件 SDK + 2 条 AI 接口） |
 | 内核包（P1） | `src/dse_engine/`（DSEngine，零 dse 依赖）；`dse_core.runtime` 为兼容 shim |
 | selfcheck | 6/6 `[ok]`（无头：AST 白名单 / 状态契约 / 图分析 / manifest / 脚本 e2e） |
 | `dse check` | 7 场景 / 3 结局（可达 3），退出码 0 |
 | `dse traverse` | 访问 7 场景 / 9 边 / 3 结局 / 39 条完整路径，1 条预期截断（start 自环） |
 | `dse coverage` | 3 结局全 `[T]`，缺来源 0，退出码 0 |
-| 插件 / CLI | 15 个内置插件 / 15 个 CLI 子命令 |
+| 插件 / CLI | 15 个内置插件 / 16 个 CLI 子命令（P2 新增 `plugin new`） |
 
 复现命令（仓库根目录执行；`<PYTHON>` 他机按自身解释器替换）：
 
@@ -68,7 +68,7 @@ bash scripts/ci.sh          # 本地完整流水线（含 build + twine check + 
 - `traverse` 对 `mode != normal` 场景只验证静态出边结构，不结算 combat/trade/diary/dialogue 插件逻辑；`coverage` 对该类场景的口径是结构可达。
 - HTML 导出沿用「信任内容包表达式」模型（浏览器端 JS `Function` 求值），导出第三方内容前需人工审阅。
 - AI 尚未接入运行时；ROADMAP 的 A 线四层均为后续阶段。
-- 0.x 内保持 `from dse_core import ...` 与 15 个 CLI 命令语义不回退；破坏性变更只放 1.0 并附迁移脚本。
+- 0.x 内保持 `from dse_core import ...` 与既有 15 个 CLI 命令语义不回退（`plugin` 为新增）；破坏性变更只放 1.0 并附迁移脚本。
 
 ## 6. 下一步与已定口径
 
@@ -93,6 +93,12 @@ bash scripts/ci.sh          # 本地完整流水线（含 build + twine check + 
   保证 `pip install dse-core` 一步可用；`dse-engine` 独立 wheel 已可产出并验证，
   **正式发 PyPI 留到 0.8.0 发版窗口**（与 M1 里程碑对齐，届时 dse-core 声明依赖 dse-engine）。
   本轮不动 PyPI，版本号仍 0.7.0（未发版改动见 CHANGELOG `[Unreleased]`）。
+
+**P2 进展（已开工）**
+- ✅ P2-a 插件 SDK 骨架：`dse plugin new` 脚手架（插件 + 测试 + dse.yml/entry point 片段）；
+  entry point 组 `dse_core.plugins` 发现（`doctor` 列出，加载失败记问题不静默）；
+  `tests/test_plugin_sdk.py` 8 条。
+- ⏭ P2-b：15 个内置插件补 `config_schema`；第三方插件经真实安装的 entry point 装配 e2e。
 
 > **回写口径（纠正）**：不是离线造包，也不是恢复 ai-dacao 集成；是**运行时命令接口**——
 > 第三方插件调 provider → 写 `state` → 内容用 `{path}` 插值。schema 随包只读，
