@@ -21,13 +21,13 @@
 
 | 项 | 值 |
 |---|---|
-| pytest | **315 passed**（226 历史基线 + 18 P0 + 37 内核独立 + 17 插件 SDK + 2 AI 接口 + 15 S1） |
+| pytest | **337 passed**（226 基线 + 18 P0 + 37 内核 + 17 SDK + 2 AI 接口 + 15 S1 + 22 P3） |
 | 内核包（P1） | `src/dse_engine/`（DSEngine，零 dse 依赖）；`dse_core.runtime` 为兼容 shim |
 | selfcheck | 6/6 `[ok]`（无头：AST 白名单 / 状态契约 / 图分析 / manifest / 脚本 e2e） |
 | `dse check` | 7 场景 / 3 结局（可达 3），退出码 0 |
 | `dse traverse` | 访问 7 场景 / 9 边 / 3 结局 / 39 条完整路径，1 条预期截断（start 自环） |
 | `dse coverage` | 3 结局全 `[T]`，缺来源 0，退出码 0 |
-| 插件 / CLI | 15 个内置插件 / 16 个 CLI 子命令（P2 新增 `plugin new`） |
+| 插件 / CLI | 15 个内置插件 / 17 个 CLI 子命令（P2 `plugin`、P3 `ai` + `explain`） |
 
 复现命令（仓库根目录执行；`<PYTHON>` 他机按自身解释器替换）：
 
@@ -111,7 +111,19 @@ bash scripts/ci.sh          # 本地完整流水线（含 build + twine check + 
   （此前只调 `render()`，依赖 visits/onEnter 的分支会被误判死路）。
 - 5 个新模板均通过 check / doctor / traverse / coverage；`tests/test_templates_s1.py` 15 条。
 
-下一步：P3（离线 AI 工具链）或 P4（Cordis 对齐矩阵扩展），按 ROADMAP 顺序。
+**P3 进展（已完成）**
+- ✅ `PackSpec` 契约（`spec.py`）：id/name/targetScenes/tone/state/endings/requires/seed，
+  校验含"结局 id 不能撞生成器中间场景 s<数字>"。
+- ✅ Provider 三实现：离线 `stub`（同一 spec+seed 结构可复现）/ `openai` / `local`
+  （后两者 OpenAI 兼容 HTTP，零 SDK、零新增依赖；key 只读 env）。
+- ✅ `dse ai generate`：扫描 + 六道门禁（validate_pack / validate_scenes / find_dangling /
+  check / traverse / coverage）全过才合并；失败不落盘，`--force` 只写 `.drafts/`；
+  100 场景包实测过门并精确生成 100 个场景。
+- ✅ `dse explain`（确定性人话+修复建议）、`dse ai test`（shortest_path → 可执行脚本）、
+  `dse ai i18n`（增量翻译、保留已译值）、`dse analyze --summary`。
+- `tests/test_ai_p3.py` 22 条；全链路断网无密钥可跑（stub）。
+
+下一步：P4（Cordis 对齐矩阵扩展）或 S2（更多内容模板/端侧骨架），按 ROADMAP 顺序。
 
 > **回写口径（纠正）**：不是离线造包，也不是恢复 ai-dacao 集成；是**运行时命令接口**——
 > 第三方插件调 provider → 写 `state` → 内容用 `{path}` 插值。schema 随包只读，

@@ -187,27 +187,38 @@ AI 回写的正确缝是 **`engine/command` + `state`**，不是新增 `mode`、
 5. **不做**：内置 AI 插件形态、新增 mode、schema 扩展。参考实现见
    `dict-scene-engine@python` 的 `plugins/ai_gen.py`（commit `d1a538b`）。
 
-## 附录 A：PackSpec 最小字段集（A1 后续能力，**非 P1-c 主路径**）
+## 附录 A：PackSpec 契约（P3 已实现）
 
-离线 AI 生成内容包（`dse ai generate`）的中间表示，只描述**要什么**，不描述怎么走：
+离线 AI 生成内容包（`dse ai generate`）的中间表示，只描述**要什么**，不描述怎么走。
+实现：`src/dse_core/ai/spec.py`（校验）/ `stub.py`（离线确定性）/ `generate.py`（门禁与合并）。
 
 ```yaml
 spec:
-  id: my-pack                 # 包名（与 dse.yml 的 packs 项一致）
-  name: 我的故事                # 展示名
-  targetScenes: 20            # 目标场景数（软约束，门禁按实际结构校验）
-  tone: warm-dark             # 语气标签（自由文本，供 prompt 消费）
-  state:                      # 状态字段与初始值
-    hp: { initial: 20, bounds: [0, 100] }
-  endings:                    # 结局约束：id + 可达意图；实际可达由 traverse/coverage 判定
+  id: my-pack                 # 必填；小写字母开头，仅 a-z 0-9 _ -；结局 id 不能是 s<数字>
+  name: 我的故事                # 展示名（缺省同 id）
+  targetScenes: 20            # 1..200；生成器按结局数推导中间场景数
+  tone: warm-dark             # 语气标签（自由文本，进 prompt / stub 文本）
+  state:                      # 状态字段与初始值（{k: v} 或 {k: {initial: v}} 两种写法）
+    hp: { initial: 20 }
+  endings:                    # 必填非空；id + intent，实际可达由 traverse/coverage 判定
     - { id: end-hero, intent: 击败狼后留在林间 }
-  requires:                   # 模式 / 插件声明，与 dse.yml 交叉核对
-    modes: [normal, battle]
+  requires:                   # 与 dse.yml 交叉核对（缺装/缺状态字段会被门禁拦下）
+    modes: [normal]           # 只能是已注册模式；stub 仅生成 normal
     plugins: [combat]
-seed: 42                      # 同一 spec + seed 生成结构可复现
+  seed: 42                    # 同一 spec + seed 结构可复现
 ```
 
-**信任边界**：生成物先写 `.draft.yml`，强制过 `validate_pack → validate_scenes → find_dangling →
-dse check → dse traverse → dse coverage` 全门才允许合并；`--force` 也只写 draft。
-产物做 AST 白名单扫描，不得含 `import` / 函数调用 / 下划线属性 / 越界路径。
-AI 只产文本与静态 YAML 边，**不产运行时 `goto` 决策**。
+**信任边界（门禁顺序）**：
+
+```
+scan → validate_pack → validate_scenes → find_dangling → dse check → dse traverse → dse coverage
+```
+
+- 失败**不落盘**；`--force` 也只写 `.drafts/<id>.draft.yml`，绝不写 content/；
+- `scan` 禁止 `import` / `eval(` / `exec(` / `open(` / 双下划线 / `subprocess` / `os.system` / `../`；
+- 合并时写 `content/<id>.yml`、挂 `scenes.packs`、补 `state.initial`；
+- AI 只产静态 YAML 边与文本，**不产运行时 `goto` 决策**；内容质量仍需人工 review。
+
+**Provider**：`stub`（离线默认）/ `openai` / `local`（后两者都是 OpenAI 兼容 `/v1/chat/completions`），
+配置只读环境变量：`DSE_AI_PROVIDER` / `DSE_AI_BASE_URL` / `DSE_AI_MODEL` / `DSE_AI_API_KEY` / `DSE_AI_TIMEOUT`。
+key 不进仓、不进存档、不进 telemetry；错误信息不回显 key。

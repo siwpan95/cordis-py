@@ -20,6 +20,9 @@
   telemetry-pack / ai-scene），`--list` / `--dry-run`，生成时自动装配所需插件并跑
   check + doctor；`pack.modes` / `requires.plugins` / `requires.state` 声明与 dse.yml
   双向核对（缺装/缺状态字段报错，已装未使用警告）。
+- **AI 工具链（P3）**：`PackSpec` + `dse ai generate`（扫描 + 六门禁 + 失败不落盘）；
+  provider 三实现（stub / OpenAI 兼容 / 本地）；`dse explain`；`dse ai test`；
+  `dse ai i18n`（增量翻译）；`dse analyze --summary`。
 - 文档：`STATUS.md` / `ROADMAP.md` / `CONTRACT.md` / `P1-GAP.md` / `CORDIS-RC13-MATRIX.md`。
 - CI：`scripts/ci.sh`、`scripts/check_version.py`、`.workflow/`（Gitee Go）、
   `scripts/build_kernel_wheel.py`（内核独立 wheel 构建 + 100 次启停验证）。

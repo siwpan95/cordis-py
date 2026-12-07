@@ -80,6 +80,10 @@ dse new my-pack --template puzzle   # 生成包 + 自动装配所需插件 + 跑
 dse graph --format mermaid       # 导出场景图（Mermaid / DOT，Twine 图谱的 CLI 对应物）
 dse test --script "1,1,a,a,a,a,2" --expect-scene end-hero   # 战斗线脚本回归（7 步，实测到真结局）
 dse export-html -o game.html     # 导出单文件 HTML 播放器（双击即玩）
+dse ai generate spec.yml --root .   # PackSpec → 扫描/六门禁 → 合并（坏包不落盘）
+dse explain                      # 门禁报错翻成人话 + 修复建议
+dse ai test --root .             # 从场景图生成 dse test 脚本骨架
+dse ai i18n --locale en-US --root .  # 增量翻译（stub 断网可跑）
 ```
 
 以上命令全部针对**包内自带 starter 示例**实跑核对过；换用自己的工程时把示例剧本替换为内容包里的真实选项序列。
@@ -231,9 +235,10 @@ dse_core/          # 内容应用层（场景即字典）
 ├── safety.py      # 条件表达式 AST 白名单求值
 ├── runtime.py     # 兼容 shim：重导出 dse_engine（旧 import 不破，保留 ≥1 大版本）
 ├── sdk.py         # 编程式门面（create_engine / play / inspect_project）
-├── cli.py         # 命令行 dse（16 子命令）：play / scenes / info / check / packs /
+├── ai/            # AI 工具链（PackSpec / provider / 六门禁 / explain / 测试 / 翻译）
+├── cli.py         # 命令行 dse（17 子命令）：play / scenes / info / check / packs /
                    # saves / doctor / new / plugin / graph / test / export-html /
-                   # analyze / i18n-extract / traverse / coverage
+                   # analyze / explain / ai / i18n-extract / traverse / coverage
 └── plugins/       # 内核层 scenes/state/console_io/engine
                    # 能力层 combat/trade/diary/dialogue（各接管一种 scene.mode）
                    # 系统层 save/save-migrate/achievements/i18n
@@ -332,6 +337,31 @@ dse plugin new my-ai --root ./my-game     # 生成 plugins/my_ai.py + tests/test
 [project.entry-points."dse_core.plugins"]
 my-ai = "plugins.my_ai:MyAiService"
 ```
+
+## AI 工具链（P3：生成 / 解释 / 测试 / 翻译）
+
+**离线 stub 是默认 provider**：CI 断网、无密钥也能跑全链路。接真实模型只需一个 OpenAI 兼容端点：
+
+```bash
+export DSE_AI_BASE_URL=http://127.0.0.1:8010/v1   # 本地 llama.cpp / vLLM / peasy-ai serve 均可
+export DSE_AI_MODEL=hf-local-4b
+export DSE_AI_API_KEY=...                          # 可选，只读环境变量，不进仓/存档/telemetry
+dse ai generate spec.yml --root .
+```
+
+`PackSpec`（`spec.yml`）只描述要什么：`id / name / targetScenes / tone / state / endings / requires / seed`。
+生成物**不直接落内容目录**：
+
+```
+provider → scan（禁 import/函数调用/下划线/路径穿越）
+        → validate_pack → validate_scenes → find_dangling
+        → dse check → dse traverse → dse coverage
+        → 全过才写 content/<id>.yml + 自动挂 scenes.packs + 补 state.initial
+```
+
+门禁失败**什么都不写**；`--force` 也只写 `.drafts/<id>.draft.yml` 供排查。同一 `spec + seed` 结构可复现。
+`dse ai test` 用 `shortest_path` 生成每个结局的脚本骨架；`dse ai i18n` 只补译值、保留已有翻译；
+`dse explain` 用确定性规则把报错翻成人话（不依赖模型）。
 
 ## 与 Node 版的关系
 

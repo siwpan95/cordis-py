@@ -1026,6 +1026,14 @@ def _cmd_analyze(args) -> int:
         total_end = sum(endings.values())
         for scene, n in endings.most_common():
             print(f"  {scene:<24} {n}（{n * 100 // total_end}%）")
+    if getattr(args, "summary", False):
+        top_scene = scene_visits.most_common(1)[0] if scene_visits else ("—", 0)
+        top_choice = max(choice_counts.items(), key=lambda kv: kv[1]) if choice_counts else (("—", "—"), 0)
+        print("\n摘要:")
+        print(f"  {sessions} 个会话 / {sum(scene_visits.values())} 次场景进入；"
+              f"最常进入 {top_scene[0]}（{top_scene[1]} 次）")
+        print(f"  最常选择 {top_choice[0][0]} 的「{top_choice[0][1]}」（{top_choice[1]} 次）")
+        print(f"  结局分布: {', '.join(f'{k}={v}' for k, v in endings.most_common()) or '（无）'}")
     return 0
 
 
@@ -1183,6 +1191,88 @@ def _cmd_coverage(args) -> int:
         ctx.dispose()
 
 
+def _root_is_example(root) -> bool:
+    return Path(root).resolve() == engine_root().resolve()
+
+
+def _cmd_ai_generate(args) -> int:
+    """A1：PackSpec → provider → 扫描/六门禁 → 合并（坏包不落盘）。"""
+    from .ai.generate import run_generate
+
+    if _root_is_example(args.root):
+        print("[ai] 请用 --root 指定工程目录（避免写进引擎安装包示例）", file=sys.stderr)
+        return 1
+    try:
+        return run_generate(args)
+    except ValueError as exc:
+        print(f"[ai] {exc}", file=sys.stderr)
+        return 1
+
+
+def _cmd_ai_test(args) -> int:
+    """A3：从场景图生成每个结局的最短路径脚本骨架（交 dse test 执行）。"""
+    from .ai.tooling import build_scripts
+
+    try:
+        scripts = build_scripts(args.root)
+    except Exception as exc:  # noqa: BLE001 — 装配失败即结论
+        print(f"[ai] 生成脚本失败: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 1
+    if not scripts:
+        print("[ai] 没有可生成脚本的结局（先跑 dse check / traverse）")
+        return 0
+    commands: list[str] = []
+    for ending, item in scripts.items():
+        print(f"[{ending}] script={item['script'] or '—'}")
+        if item["note"]:
+            print(f"    {item['note']}")
+        elif item["command"]:
+            print(f"    {item['command']}")
+            commands.append(item["command"])
+    if args.out:
+        path = Path(args.out)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("# dse ai test 生成的回归脚本\n" + "\n".join(commands) + "\n", encoding="utf-8")
+        print(f"已写入 {path}（{len(commands)} 条命令）")
+    return 0
+
+
+def _cmd_ai_i18n(args) -> int:
+    """A3：增量翻译（保留已译值，AI 只补译值；stub 保证断网可跑）。"""
+    from .ai.provider import ProviderError, get_provider
+    from .ai.tooling import run_i18n
+
+    if _root_is_example(args.root):
+        print("[ai] 请用 --root 指定工程目录（避免写进引擎安装包示例）", file=sys.stderr)
+        return 1
+    spec = {
+        "id": "i18n", "name": "i18n", "seed": 0, "state": {}, "endings": [],
+        "requires": {"modes": ["normal"], "plugins": []},
+    }
+    try:
+        provider = get_provider(spec, args.provider)
+        return run_i18n(args.root, args.locale, provider, dry_run=args.dry_run)
+    except ProviderError as exc:
+        print(f"[ai] provider 失败: {exc}", file=sys.stderr)
+        return 1
+
+
+def _cmd_explain(args) -> int:
+    """把门禁报错翻成人话 + 修复建议（只读，不依赖 provider）。"""
+    from .ai.explain import collect
+
+    items = collect(args.root)
+    if not items:
+        print("[explain] 没有发现问题：check / traverse / coverage 均通过。")
+        return 0
+    print(f"[explain] 发现 {len(items)} 个问题：")
+    for i, item in enumerate(items, 1):
+        print(f"{i}. [{item['where']}] {item['message']}")
+        print(f"   人话：{item['meaning']}")
+        print(f"   建议：{item['fix']}")
+    return 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="dse",
@@ -1255,8 +1345,39 @@ def main(argv: list[str] | None = None) -> int:
     p_analyze = sub.add_parser("analyze", help="消费 telemetry 埋点，输出路径分布报告")
     p_analyze.add_argument("--file", help="埋点文件名（缺省 telemetry.jsonl）")
     p_analyze.add_argument("--top", type=int, default=10, help="场景访问 Top N（缺省 10）")
+    p_analyze.add_argument("--summary", action="store_true", help="追加一段 deterministic 摘要")
     p_analyze.add_argument("--root", default=None, help="工程根目录")
     p_analyze.set_defaults(func=_cmd_analyze)
+
+    p_explain = sub.add_parser("explain", help="把 check/traverse/coverage 报错翻成人话 + 修复建议")
+    p_explain.add_argument("--root", default=None, help="工程根目录")
+    p_explain.set_defaults(func=_cmd_explain)
+
+    p_ai = sub.add_parser("ai", help="AI 工具链：generate / test / i18n")
+    ai_sub = p_ai.add_subparsers(dest="ai_action", required=True)
+
+    p_gen = ai_sub.add_parser("generate", help="PackSpec → 扫描/六门禁 → 合并（坏包不落盘）")
+    p_gen.add_argument("spec", help="PackSpec YAML 路径")
+    p_gen.add_argument("--root", default=None, help="工程根目录（必填）")
+    p_gen.add_argument("--out", help="输出路径（相对工程根；缺省 content/<id>.yml）")
+    p_gen.add_argument("--provider", choices=["auto", "stub", "openai", "local"], default=None,
+                       help="provider（缺省读 DSE_AI_PROVIDER / auto）")
+    p_gen.add_argument("--seed", type=int, help="覆盖 spec 里的 seed")
+    p_gen.add_argument("--dry-run", action="store_true", help="只打印生成物，不落盘")
+    p_gen.add_argument("--force", action="store_true", help="门禁失败时也只写 .drafts/<id>.draft.yml")
+    p_gen.set_defaults(func=_cmd_ai_generate)
+
+    p_aitest = ai_sub.add_parser("test", help="从场景图生成每个结局的 dse test 脚本骨架")
+    p_aitest.add_argument("--root", default=None, help="工程根目录")
+    p_aitest.add_argument("--out", help="把生成的命令写入文件")
+    p_aitest.set_defaults(func=_cmd_ai_test)
+
+    p_aii18n = ai_sub.add_parser("i18n", help="增量翻译（保留已译值，AI 只补译值）")
+    p_aii18n.add_argument("--locale", default="en-US", help="目标语言（缺省 en-US）")
+    p_aii18n.add_argument("--root", default=None, help="工程根目录")
+    p_aii18n.add_argument("--provider", choices=["auto", "stub", "openai", "local"], default=None)
+    p_aii18n.add_argument("--dry-run", action="store_true", help="只打印结果，不写 i18n/<locale>.yml")
+    p_aii18n.set_defaults(func=_cmd_ai_i18n)
 
     p_i18n = sub.add_parser("i18n-extract", help="提取场景文本生成待翻译表（增量合并保留已译值）")
     p_i18n.add_argument("--locale", default="en-US", help="目标语言（缺省 en-US）")
