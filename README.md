@@ -75,7 +75,8 @@ dse traverse              # 动态遍历：真的跑引擎走遍全图，执行�
 dse coverage              # 结局覆盖门：每个结局须有 traverse(T) 或 e2e(E) 来源，双缺退出码 1
 dse doctor                # 体检 + 内容模式 vs 已装插件交叉核对
 dse saves                 # 离线列出存档位
-dse new my-pack --template hub   # 脚手架生成 YAML 内容包并挂进 dse.yml
+dse new --list                   # 12 个内容模板（puzzle/achievement/i18n/telemetry/ai-scene…）
+dse new my-pack --template puzzle   # 生成包 + 自动装配所需插件 + 跑 check/doctor
 dse graph --format mermaid       # 导出场景图（Mermaid / DOT，Twine 图谱的 CLI 对应物）
 dse test --script "1,1,a,a,a,a,2" --expect-scene end-hero   # 战斗线脚本回归（7 步，实测到真结局）
 dse export-html -o game.html     # 导出单文件 HTML 播放器（双击即玩）

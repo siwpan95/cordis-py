@@ -16,6 +16,10 @@
   发现（`doctor` 列出，加载失败不静默）；15 个内置插件全部补 `config_schema`
   （类型/枚举错误在 `ctx.start()` 前报错）；`dse doctor` 静态校验配置；
   `tests/test_plugin_sdk.py` 17 条。
+- **内容骨架（S1）**：`dse new` 模板 7→12（puzzle / achievement-pack / i18n-pack /
+  telemetry-pack / ai-scene），`--list` / `--dry-run`，生成时自动装配所需插件并跑
+  check + doctor；`pack.modes` / `requires.plugins` / `requires.state` 声明与 dse.yml
+  双向核对（缺装/缺状态字段报错，已装未使用警告）。
 - 文档：`STATUS.md` / `ROADMAP.md` / `CONTRACT.md` / `P1-GAP.md` / `CORDIS-RC13-MATRIX.md`。
 - CI：`scripts/ci.sh`、`scripts/check_version.py`、`.workflow/`（Gitee Go）、
   `scripts/build_kernel_wheel.py`（内核独立 wheel 构建 + 100 次启停验证）。
@@ -32,6 +36,8 @@
 - `loader.load_project` / `dse saves` 路径越界；
 - `dse play` 残留 `DSE_INPUT`；`Context.dispose()` 不回收无 owner 监听器、不递归子域；
 - 嵌套 `isolate` 的 realm 深度按层级累计（原扁平登记算错）。
+- `traverse` 未模拟 `visits` / `onEnter` / `onExit` 状态结算，导致依赖它们的分支被误判
+  「无可用去向」或不可达（P11 遗留；已按 `engine._enter_current_scene` 对齐）。
 
 ### Docs
 - README 与 PLAN 对齐（Node 版归档状态、15 命令清单、starter 真实剧本、旧名清理）；

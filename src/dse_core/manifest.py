@@ -69,8 +69,24 @@ def validate_manifest(manifest) -> list[str]:
         problems.append(f'id "{manifest.get("id")}" 不符合命名规范（小写字母开头，仅 a-z 0-9 _ -）')
     if manifest.get("version") is not None and not _SEMVER_RE.match(str(manifest["version"])):
         problems.append(f'version "{manifest["version"]}" 不是语义化版本')
+    modes = manifest.get("modes")
+    if modes is not None and not isinstance(modes, list):
+        problems.append("modes 必须是数组")
+        modes = []
     known = mode_names()
-    for mode in manifest.get("modes") or []:
-        if mode not in known:
+    for mode in modes or []:
+        if not isinstance(mode, str):
+            problems.append(f"modes 项必须是字符串: {mode!r}")
+        elif mode not in known:
             problems.append(f'引用了未注册的模式 "{mode}"')
+    requires = manifest.get("requires")
+    if requires is not None and not isinstance(requires, dict):
+        problems.append("requires 必须是对象")
+    elif isinstance(requires, dict):
+        for key in ("plugins", "state"):
+            value = requires.get(key)
+            if value is not None and (
+                not isinstance(value, list) or not all(isinstance(item, str) for item in value)
+            ):
+                problems.append(f"requires.{key} 必须是字符串数组")
     return problems

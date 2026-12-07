@@ -173,6 +173,193 @@ scenes:
     title: 收市
     text: （写正文）
 """,
+    "puzzle": """pack:
+  id: {name}
+  name: {title}
+  version: 0.1.0
+  entry: hall
+scenes:
+  hall:
+    title: 机关厅
+    text: '三面石壁各有一处凹槽。石台刻着：「一左，二右，三正中」。这是你第 {{visits.hall}} 次站在这里。'
+    choices:
+      - text: 按下左边凹槽
+        once: true
+        goto: hall
+      - text: 按下右边凹槽
+        if: 'visits.hall >= 2'
+        once: true
+        goto: hall
+      - text: 按下正中凹槽
+        if: 'visits.hall >= 3'
+        goto: end-open
+      - text: 退出机关厅
+        goto: end-leave
+  end-open:
+    title: 结局 · 石门开
+    text: 机括连响三声，石门向两侧滑开。
+    choices:
+      - {{ text: 再来一次, goto: '@restart' }}
+  end-leave:
+    title: 结局 · 退出
+    text: 你退了出去，石厅重归安静。
+    choices:
+      - {{ text: 再来一次, goto: '@restart' }}
+""",
+    "achievement-pack": """pack:
+  id: {name}
+  name: {title}
+  version: 0.1.0
+  entry: gate
+  requires:
+    plugins: [achievements]
+scenes:
+  gate:
+    title: 试炼厅外
+    text: 一扇青铜门，门缝里透出暖光。
+    choices:
+      - {{ text: 推门而入, goto: hall }}
+      - {{ text: 转身离开, goto: end-quiet }}
+  hall:
+    title: 试炼厅
+    text: 长明灯悬在梁上，灯芯未点。
+    choices:
+      - {{ text: 点燃长明灯, goto: end-lit }}
+      - {{ text: 吹灭灯火, goto: end-dark }}
+  end-lit:
+    title: 结局 · 长明
+    text: 灯亮了，满室生温。
+    choices:
+      - {{ text: 再来一次, goto: '@restart' }}
+  end-dark:
+    title: 结局 · 长夜
+    text: 最后一缕光也熄了。
+    choices:
+      - {{ text: 再来一次, goto: '@restart' }}
+  end-quiet:
+    title: 结局 · 未入
+    text: 你转身离开，铜门在背后合拢。
+    choices:
+      - {{ text: 再来一次, goto: '@restart' }}
+""",
+    "i18n-pack": """pack:
+  id: {name}
+  name: {title}
+  version: 0.1.0
+  entry: start
+  requires:
+    plugins: [i18n]
+scenes:
+  start:
+    title: '@title@'
+    text: '@intro@'
+    choices:
+      - {{ text: '@go@', goto: end }}
+  end:
+    title: '@end_title@'
+    text: '@outro@'
+    choices:
+      - {{ text: '@again@', goto: '@restart' }}
+""",
+    "telemetry-pack": """pack:
+  id: {name}
+  name: {title}
+  version: 0.1.0
+  entry: start
+  requires:
+    plugins: [telemetry]
+scenes:
+  start:
+    title: 埋点示例
+    text: 每一步都会被记录（默认写 telemetry.jsonl；DSE_TELEMETRY=0 可关）。
+    choices:
+      - {{ text: 走左边, goto: left-end }}
+      - {{ text: 走右边, goto: right-end }}
+  left-end:
+    title: 结局 · 左
+    text: 左边是一条安静的路。
+    choices:
+      - {{ text: 再来一次, goto: '@restart' }}
+  right-end:
+    title: 结局 · 右
+    text: 右边是一条热闹的路。
+    choices:
+      - {{ text: 再来一次, goto: '@restart' }}
+""",
+    "ai-scene": """pack:
+  id: {name}
+  name: {title}
+  version: 0.1.0
+  entry: fog
+scenes:
+  fog:
+    title: 雾中
+    text: |
+      雾里有个声音在说话，你听不清。
+      这个场景是静态兜底：装一个第三方 AI 插件，让它把生成文本写进
+      state 的 ai.last 路径，再用 ai.last 插值即可接上（见 README 作者指南）。
+      没有插件时，它就是一个普通的可玩场景。
+    choices:
+      - {{ text: 走进雾里, goto: end-fog }}
+      - {{ text: 退回原路, goto: end-back }}
+  end-fog:
+    title: 结局 · 入雾
+    text: 雾合拢了，声音停下来。
+    choices:
+      - {{ text: 再来一次, goto: '@restart' }}
+  end-back:
+    title: 结局 · 回头
+    text: 你退回来路，雾在背后慢慢散了。
+    choices:
+      - {{ text: 再来一次, goto: '@restart' }}
+""",
+}
+
+# 模板元数据：描述（--list 用）+ 生成时需确保装配的插件（含最小可跑配置）
+_TEMPLATE_META: dict[str, dict] = {
+    "hub": {"desc": "三岔枢纽：分支 + 结局", "plugins": []},
+    "battle": {
+        "desc": "战斗线（combat 接管 mode: battle）",
+        "plugins": [{
+            "id": "combat",
+            "config": {
+                "weapons": {"rusty_sword": {"name": "锈剑", "atk": 4}},
+                "enemies": {"wolf": {
+                    "name": "独眼狼", "hp": 12, "atk": 3, "def": 0, "crit": 0.1,
+                    "drops": {"gold": 5},
+                }},
+            },
+        }],
+    },
+    "branch": {"desc": "条件分支 + 双结局", "plugins": []},
+    "loop": {"desc": "@loop 时间循环骨架", "plugins": []},
+    "diary": {"desc": "日记回溯（diary 插件）", "plugins": [{"id": "diary"}]},
+    "dialogue": {"desc": "对话（dialogue 插件）", "plugins": [{"id": "dialogue"}]},
+    "trade": {"desc": "经营（trade 插件）", "plugins": [{"id": "trade"}]},
+    "puzzle": {"desc": "条件链机关（visits 顺序 + once 选项）", "plugins": []},
+    "achievement-pack": {
+        "desc": "成就解锁（achievements 插件）",
+        "plugins": [{
+            "id": "achievements",
+            "config": {"list": [
+                {"id": "enter-hall", "name": "入门", "desc": "走进试炼厅", "when": 'scene == "hall"'},
+                {"id": "light-keeper", "name": "掌灯", "desc": "点亮长明灯", "when": 'scene == "end-lit"'},
+            ]},
+        }],
+    },
+    "i18n-pack": {
+        "desc": "@key@ 本地化（i18n 插件 + 示例翻译表）",
+        "plugins": [{
+            "id": "i18n",
+            "config": {"locales": {"zh-CN": {
+                "title": "本地化示例", "intro": "这段文字来自 i18n 翻译表。",
+                "go": "继续", "end_title": "结局", "outro": "故事到这里结束。",
+                "again": "再来一次",
+            }}},
+        }],
+    },
+    "telemetry-pack": {"desc": "埋点（telemetry 插件）", "plugins": [{"id": "telemetry"}]},
+    "ai-scene": {"desc": "AI 回写静态兜底（无插件也可玩）", "plugins": []},
 }
 
 _ID_RE = re.compile(r"^[a-z][a-z0-9_-]*$")
@@ -289,6 +476,52 @@ def _cmd_info(args) -> int:
     return 0
 
 
+def _assembly_problems(project, manifest, *, include_modes: bool = True) -> tuple[list[str], list[str]]:
+    """内容声明 ↔ dse.yml 装配的双向核对（S1）。
+
+    正向：requires.plugins / requires.state / pack.modes 声明的依赖必须已装配、已预声明；
+    反向：已装配的能力插件若没有任何内容包声明使用，给警告（不是错误）。
+    """
+    from .modes import MODE_REGISTRY
+
+    entries = [
+        item for item in (manifest if isinstance(manifest, list) else [])
+        if isinstance(item, dict) and item.get("id")
+    ]
+    installed = {item["id"] for item in entries}
+    state_initial = read_plugin_config(manifest, "state").get("initial") or {}
+    errors: list[str] = []
+    warnings: list[str] = []
+    used: set[str] = set()
+
+    for m in project.manifests:
+        requires = m.get("requires") or {}
+        for pid in requires.get("plugins") or []:
+            used.add(pid)
+            if pid not in installed:
+                errors.append(f'内容包 {m["id"]} requires.plugins 声明了 {pid}，但 dse.yml 未装配')
+        for field in requires.get("state") or []:
+            if field not in state_initial:
+                errors.append(
+                    f'内容包 {m["id"]} requires.state 声明了 {field}，但 state.initial 未预声明'
+                )
+        if include_modes:
+            for mode in m.get("modes") or []:
+                plugin = MODE_REGISTRY.get(mode, {}).get("plugin")
+                if plugin:
+                    used.add(plugin)
+                    if plugin not in installed:
+                        errors.append(
+                            f'内容包 {m["id"]} 使用模式 {mode}，需要插件 {plugin} 但 dse.yml 未装配'
+                        )
+
+    core = {"scenes", "state", "io", "engine"}
+    for pid in sorted(installed):
+        if pid not in core and pid not in used:
+            warnings.append(f"插件 {pid} 已装配但没有任何内容包声明使用（requires.plugins / modes）")
+    return errors, warnings
+
+
 def _cmd_check(args) -> int:
     root = Path(args.root)
     problems: list[str] = []
@@ -308,7 +541,14 @@ def _cmd_check(args) -> int:
     # 2. 悬空跳转
     problems += find_dangling(project.dict)
 
-    # 3. 图分析（不可达仅警告，不判失败）
+    # 3. 内容声明 ↔ dse.yml 装配（requires.plugins / requires.state / modes）
+    manifest = load_yaml(root / "dse.yml")
+    assembly_errors, assembly_warnings = _assembly_problems(project, manifest)
+    problems += assembly_errors
+    for warning in assembly_warnings:
+        print(f"警告: {warning}", file=sys.stderr)
+
+    # 4. 图分析（不可达仅警告，不判失败）
     report = graph.analyze(project.dict, project.entry)
 
     if problems:
@@ -384,6 +624,12 @@ def _cmd_doctor(args) -> int:
         problems += validate_pack(scenes, source=rel)
         problems += validate_scenes(scenes, rel)
     problems += find_dangling(project.dict)
+
+    # requires.plugins / requires.state 双向核对（modes 由下方逐模式行覆盖）
+    assembly_errors, assembly_warnings = _assembly_problems(project, manifest, include_modes=False)
+    problems += assembly_errors
+    for warning in assembly_warnings:
+        print(f"警告: {warning}", file=sys.stderr)
 
     report = graph.analyze(project.dict, project.entry)
 
@@ -478,9 +724,50 @@ def _cmd_doctor(args) -> int:
     return 0
 
 
+def _list_templates() -> None:
+    print("可用模板（dse new <包名> --template <模板>）：")
+    for tid in sorted(_TEMPLATES):
+        meta = _TEMPLATE_META.get(tid, {})
+        plugins = ", ".join(item["id"] for item in meta.get("plugins") or []) or "无"
+        print(f"  {tid:<18} {meta.get('desc', '')}")
+        print(f"  {'':<18} 需装配插件: {plugins}")
+
+
+def _ensure_plugin_entries(manifest_path: Path, plugins: list[dict]) -> list[str]:
+    """把模板需要的插件补进 dse.yml（只追加缺失项，保留原有注释与顺序）。"""
+    if not manifest_path.is_file():
+        return []
+    data = load_yaml(manifest_path)
+    existing = {
+        item.get("id") for item in (data if isinstance(data, list) else []) if isinstance(item, dict)
+    }
+    import yaml as _yaml
+
+    blocks, added = [], []
+    for item in plugins:
+        if item.get("id") in existing:
+            continue
+        blocks.append(
+            _yaml.safe_dump([item], allow_unicode=True, sort_keys=False, default_flow_style=False)
+        )
+        added.append(item["id"])
+    if blocks:
+        text = manifest_path.read_text(encoding="utf-8")
+        if not text.endswith("\n"):
+            text += "\n"
+        manifest_path.write_text(text + "\n" + "".join(blocks), encoding="utf-8")
+    return added
+
+
 def _cmd_new(args) -> int:
-    """脚手架：生成一个 YAML 内容包骨架，并尝试挂进 dse.yml。"""
-    name = args.name.strip()
+    """脚手架：生成 YAML 内容包骨架，自动装配所需插件并跑 check + doctor。"""
+    if getattr(args, "list_templates", False):
+        _list_templates()
+        return 0
+    name = (args.name or "").strip()
+    if Path(args.root).resolve() == engine_root().resolve():
+        print("[new] 请用 --root 指定工程目录（避免写进引擎安装包示例）", file=sys.stderr)
+        return 1
     if not _ID_RE.match(name):
         print(f"[new] 包名非法: {name}（小写字母开头，仅 a-z 0-9 _ -）", file=sys.stderr)
         return 1
@@ -490,20 +777,34 @@ def _cmd_new(args) -> int:
         return 1
     root = Path(args.root)
     content_dir = root / "content"
-    content_dir.mkdir(parents=True, exist_ok=True)
     target = content_dir / f"{name}.yml"
+    manifest_path = root / "dse.yml"
+    rel_entry = f"./content/{name}.yml"
+    meta = _TEMPLATE_META.get(args.template, {"plugins": []})
     if target.exists():
         print(f"[new] 文件已存在: {target}", file=sys.stderr)
         return 1
+    if args.dry_run:
+        print(f"[dry-run] 将写入: {target}")
+        if manifest_path.is_file():
+            print(f"[dry-run] 将挂进 {manifest_path}（scenes.packs）: - {rel_entry}")
+            data = load_yaml(manifest_path)
+            installed = {
+                item.get("id") for item in (data if isinstance(data, list) else []) if isinstance(item, dict)
+            }
+            for item in meta.get("plugins") or []:
+                mark = "已装配" if item["id"] in installed else "将自动装配"
+                print(f"[dry-run] 插件 {item['id']}: {mark}")
+        return 0
+    content_dir.mkdir(parents=True, exist_ok=True)
     target.write_text(template.format(name=name, title=args.title or name), encoding="utf-8")
     print(f"已生成 {target}")
 
     # 挂进 dse.yml 的 scenes.packs（文本级插入，保留注释与格式）
-    manifest_path = root / "dse.yml"
-    rel_entry = f"./content/{name}.yml"
     if manifest_path.is_file():
         lines = manifest_path.read_text(encoding="utf-8").splitlines()
         last_pack_idx = None
+        empty_packs_idx = None
         in_scenes = False
         for i, line in enumerate(lines):
             if re.match(r"^-\s+id:\s+scenes\s*$", line):
@@ -512,15 +813,38 @@ def _cmd_new(args) -> int:
                 in_scenes = False
             if in_scenes and re.match(r"^\s+-\s+\./content/.*\.(yml|yaml)\s*$", line):
                 last_pack_idx = i
+            if in_scenes and re.match(r"^\s*packs:\s*\[\]\s*$", line):
+                empty_packs_idx = i
         if last_pack_idx is not None:
             indent = re.match(r"^(\s+)-\s", lines[last_pack_idx]).group(1)
             lines.insert(last_pack_idx + 1, f"{indent}- {rel_entry}")
             manifest_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
             print(f"已挂进 {manifest_path}（scenes.packs）")
+        elif empty_packs_idx is not None:
+            indent = re.match(r"^(\s*)packs:", lines[empty_packs_idx]).group(1)
+            lines[empty_packs_idx] = f"{indent}packs:"
+            lines.insert(empty_packs_idx + 1, f"{indent}  - {rel_entry}")
+            manifest_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            print(f"已挂进 {manifest_path}（scenes.packs，原为空列表）")
         else:
             print(f"未找到 scenes.packs 锚点，请手动在 {manifest_path} 添加: - {rel_entry}")
+        added = _ensure_plugin_entries(manifest_path, meta.get("plugins") or [])
+        if added:
+            print(f"已自动装配插件: {', '.join(added)}")
     else:
-        print(f"工程无 dse.yml，请手动创建并添加 packs: - {rel_entry}")
+        print(f"工程无 dse.yml，跳过自动校验；请手动创建并添加 packs: - {rel_entry}")
+        return 0
+
+    # 生成后自动跑一次 check + doctor（S1 验收：模板必须开箱可用）
+    from types import SimpleNamespace
+
+    print("== 自动校验 ==")
+    check_rc = _cmd_check(SimpleNamespace(root=str(root)))
+    doctor_rc = _cmd_doctor(SimpleNamespace(root=str(root)))
+    print(
+        f"[new] 自动校验: check {'✓' if check_rc == 0 else '✗'} / "
+        f"doctor {'✓' if doctor_rc == 0 else '✗'}"
+    )
     return 0
 
 
@@ -890,11 +1214,13 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--root", default=None, help="工程根目录；缺省当前目录有 dse.yml 则用，否则包内示例")
         p.set_defaults(func=func)
 
-    p_new = sub.add_parser("new", help="脚手架生成 YAML 内容包骨架")
-    p_new.add_argument("name", help="包名（小写字母开头，仅 a-z 0-9 _ -）")
+    p_new = sub.add_parser("new", help="脚手架生成 YAML 内容包骨架（自动装配插件 + 校验）")
+    p_new.add_argument("name", nargs="?", help="包名（小写字母开头，仅 a-z 0-9 _ -）")
     p_new.add_argument("--template", default="hub", choices=sorted(_TEMPLATES), help="结构模板（缺省 hub）")
     p_new.add_argument("--title", help="展示名（缺省同包名）")
-    p_new.add_argument("--root", default=None, help="工程根目录；缺省当前目录有 dse.yml 则用，否则包内示例")
+    p_new.add_argument("--list", dest="list_templates", action="store_true", help="列出全部模板")
+    p_new.add_argument("--dry-run", action="store_true", help="只显示将写入的内容，不落盘")
+    p_new.add_argument("--root", default=None, help="工程根目录（必填；避免写进引擎安装包示例）")
     p_new.set_defaults(func=_cmd_new)
 
     p_plugin = sub.add_parser("plugin", help="插件 SDK：生成第三方插件骨架")

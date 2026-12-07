@@ -149,6 +149,16 @@ def traverse(ctx, *, entry: str, max_steps: int = DEFAULT_MAX_STEPS,
             return
         scene = scenes.get(scene_id)
 
+        # 进入场景的状态结算（与 engine._enter_current_scene 对齐）：
+        # P8 内建访问计数 + onEnter 效果。render() 明确不产生状态变更，
+        # 若这里不模拟，任何依赖 visits / onEnter 的条件都会被低估（P11 遗留缺口）。
+        try:
+            state.apply({f"visits.{scene_id}": 1})
+            state.apply(scene.get("onEnter"))
+        except Exception as exc:  # noqa: BLE001 —— 进入结算炸了就是内容问题
+            trace.errors.append({"scene": scene_id, "error": f"进入结算失败: {type(exc).__name__}: {exc}"})
+            return
+
         trace.visited.add(scene_id)
         if is_ending(scene):
             trace.endings.add(scene_id)
@@ -166,14 +176,20 @@ def traverse(ctx, *, entry: str, max_steps: int = DEFAULT_MAX_STEPS,
             trace.errors.append({"scene": scene_id, "error": "无可用去向（所有选项条件均为假）"})
             return
 
+        # 引擎在 goto 时结算旧场景 onExit（先于新场景一切逻辑）；分支内模拟并回滚
+        parent_exit = scene.get("onExit")
         for child in children:
             to = child["to"]
             trace.edges.add((scene_id, to, child["kind"]))
             snapshot = state.snapshot()
             try:
+                if parent_exit:
+                    state.apply(parent_exit)
+            except Exception as exc:  # noqa: BLE001
+                trace.errors.append(
+                    {"scene": scene_id, "error": f"onExit 结算失败: {type(exc).__name__}: {exc}"}
+                )
                 state.restore(snapshot)
-            except Exception:  # noqa: BLE001 —— 快照恢复失败要记账，不能静默
-                trace.errors.append({"scene": scene_id, "error": "状态快照恢复失败"})
                 return
             walk(to, path + [to], steps + 1)
             state.restore(snapshot)

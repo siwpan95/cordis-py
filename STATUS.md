@@ -21,7 +21,7 @@
 
 | 项 | 值 |
 |---|---|
-| pytest | **300 passed**（226 历史基线 + 18 条 P0 加固 + 37 条内核独立 + 17 条插件 SDK + 2 条 AI 接口） |
+| pytest | **315 passed**（226 历史基线 + 18 P0 + 37 内核独立 + 17 插件 SDK + 2 AI 接口 + 15 S1） |
 | 内核包（P1） | `src/dse_engine/`（DSEngine，零 dse 依赖）；`dse_core.runtime` 为兼容 shim |
 | selfcheck | 6/6 `[ok]`（无头：AST 白名单 / 状态契约 / 图分析 / manifest / 脚本 e2e） |
 | `dse check` | 7 场景 / 3 结局（可达 3），退出码 0 |
@@ -102,7 +102,16 @@ bash scripts/ci.sh          # 本地完整流水线（含 build + twine check + 
 - ✅ P2-c `doctor` 静态配置校验：类型/枚举/缺键错误不必等 `ctx.start()`，doctor 直接点名退出码 1。
 - `tests/test_plugin_sdk.py` 17 条（P2 验收要求 ≥15）。
 
-P2 之后：S1（`dse new` 模板 7→12 + `pack.modes` 双向核对）或 P3（离线 AI 工具链），按 ROADMAP 顺序。
+**S1 进展（已完成）**
+- ✅ 模板 7→12：puzzle / achievement-pack / i18n-pack / telemetry-pack / ai-scene；
+  `dse new --list` / `--dry-run`，生成后自动装配所需插件（含最小配置）并跑 check + doctor。
+- ✅ 声明位：`pack.modes` / `requires.plugins` / `requires.state` 类型校验；
+  check/doctor 双向核对（缺装/缺状态字段 → 错误；已装未使用 → 警告）。
+- ✅ 修复 P11 遗留：`traverse` 现在模拟 `visits` / `onEnter` / `onExit` 的状态结算
+  （此前只调 `render()`，依赖 visits/onEnter 的分支会被误判死路）。
+- 5 个新模板均通过 check / doctor / traverse / coverage；`tests/test_templates_s1.py` 15 条。
+
+下一步：P3（离线 AI 工具链）或 P4（Cordis 对齐矩阵扩展），按 ROADMAP 顺序。
 
 > **回写口径（纠正）**：不是离线造包，也不是恢复 ai-dacao 集成；是**运行时命令接口**——
 > 第三方插件调 provider → 写 `state` → 内容用 `{path}` 插值。schema 随包只读，
